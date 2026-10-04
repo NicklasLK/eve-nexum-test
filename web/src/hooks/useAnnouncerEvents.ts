@@ -12,8 +12,10 @@ import { useKillLog } from '../store/killStore';
 import { useRemoteActivity } from '../store/remoteActivityStore';
 import { apiUrl } from '../api/client';
 
-// Settings keys (English-only demo branch — see AnnouncerSection). All default ON:
-// the announcer is on by default and the user opts out per-event.
+// Settings keys (English-only demo branch — see AnnouncerSection). The master
+// switch defaults OFF — the voice is opt-in, nobody gets spoken alerts (or a
+// model download) they didn't ask for. The per-event toggles default ON so
+// that turning the announcer on speaks everything until the user prunes.
 export const ANN = {
   enabled:    'nexum.announcer.enabled',
   voice:      'nexum.announcer.voice',
@@ -41,7 +43,7 @@ function jumpWord(n: number): string {
  */
 export function useAnnouncerEvents(): void {
   const speak = useAnnouncer((s) => s.speak);
-  const [enabled]    = useUserSetting<boolean>(ANN.enabled, true);
+  const [enabled]    = useUserSetting<boolean>(ANN.enabled, false);
   const [voice]      = useUserSetting<string>(ANN.voice, 'af_nicole');
   const [evConnect]  = useUserSetting<boolean>(ANN.connect, true);
   const [evIncur]    = useUserSetting<boolean>(ANN.incursions, true);

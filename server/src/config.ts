@@ -35,7 +35,11 @@ const ALLIANCE_IDS: number[] = parseIdList(process.env.ALLIANCE_ID);
 
 const ADMIN_CHAR_ID = process.env.ADMIN_CHAR_ID ? parseInt(process.env.ADMIN_CHAR_ID, 10) : null;
 const REPORTS_CHAR_ID = process.env.RV_REPORT_ID ? parseInt(process.env.RV_REPORT_ID, 10) : null;
-const CORP_MAP_TIME = parseInt(process.env.CORP_MAP_TIME ?? '30', 10);
+// Idle-map expiry grace in days (see services/mapCleanup.ts). 0 — the default,
+// and what any unset/garbage value falls back to — disables idle-map expiry
+// altogether: a shared corp/alliance chain is never deleted just for going quiet.
+// Upstream defaults this to 30; the fork makes deletion opt-in.
+const CORP_MAP_TIME = intEnv(process.env.CORP_MAP_TIME, 0);
 
 // How many reverse proxies sit in front of the app, for Express's `trust proxy`.
 // It decides which X-Forwarded-For entry is taken as the client, so getting it
@@ -269,6 +273,12 @@ export const config = {
   // wormhole connection's time status (fresh / <1d / <4h / <1h / expired) from
   // its age so holes visibly decay on their own. Default 60; 0 disables it.
   connLifetimeSweepMinutes: intEnv(process.env.CONN_LIFETIME_SWEEP_MINUTES, 60),
+  // Signatures nobody has seen for this many days are deleted from every map by
+  // an hourly sweep (services/sigAgeSweep.ts). "Seen" means created, edited, or
+  // matched by a paste — each paste re-touches every sig it lists, so a site
+  // that is still in the scan results keeps renewing itself. Default 7; 0
+  // disables the sweep.
+  sigMaxAgeDays:       intEnv(process.env.SIG_MAX_AGE_DAYS, 7),
   sdeAutoUpdate:       SDE_AUTO_UPDATE,
   sdeCheckUtc:         SDE_CHECK_UTC,
   includeDemoMap:      INCLUDE_DEMO_MAP,

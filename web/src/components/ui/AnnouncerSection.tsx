@@ -5,9 +5,10 @@ import { ANN } from "../../hooks/useAnnouncerEvents";
 import { Select } from "./Select";
 
 // Body of the "Announcer" sidebar section. Master enable + voice picker/preview
-// + the five per-event toggles. Everything defaults ON: the announcer is on by
-// default and the user opts out. The model downloads lazily on the first spoken
-// event (or Preview), never eagerly. UI chrome is translated; the spoken phrases
+// + the five per-event toggles. The master switch defaults OFF (the voice is
+// opt-in); the per-event toggles default ON so enabling it speaks everything
+// until the user prunes. The model downloads lazily on the first spoken event
+// (or Preview), never eagerly. UI chrome is translated; the spoken phrases
 // stay English (Kokoro is English-only), as does the voice-picker label (voice
 // names + accents are proper nouns).
 
@@ -28,7 +29,7 @@ function EventToggle({ settingKey, label }: { settingKey: string; label: string 
 
 export function AnnouncerSection() {
   const { t } = useTranslation();
-  const [enabled, setEnabled] = useUserSetting<boolean>(ANN.enabled, true);
+  const [enabled, setEnabled] = useUserSetting<boolean>(ANN.enabled, false);
   const [voice, setVoice] = useUserSetting<string>(ANN.voice, "af_nicole");
   const { status, progress, error, speaking, setVoice: setAnnVoice, speak } = useAnnouncer();
 

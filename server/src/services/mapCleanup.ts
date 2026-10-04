@@ -5,6 +5,12 @@
 //   • expireOrphanPersonalMaps — personal maps whose OWNER account can no longer
 //                                log in, after the same idle grace.
 //
+// Both are OPT-IN: CORP_MAP_TIME unset or 0 (the default) disables them, so a
+// shared chain is never deleted just because nobody edited it for a while. A
+// map counts as active only when a system, connection or route on it is
+// edited (routes/maps.ts touchMap) — scanning sigs and viewing do not count,
+// which is why "idle" is a weak signal and deletion has to be asked for.
+//
 // Run on boot + hourly from index.ts.
 import { db } from '../db.js';
 import { config } from '../config.js';
@@ -20,7 +26,7 @@ const idleCutoff = (): Date => new Date(Date.now() - config.corpMapExpireDays * 
 // their owner is actually gone (expireOrphanPersonalMaps), never merely for
 // being idle. Matches the partial idx_maps_last_active index.
 export async function expireIdleOrgMaps(): Promise<number> {
-  if (!config.restrictedMode) return 0;
+  if (!config.restrictedMode || config.corpMapExpireDays <= 0) return 0;
   const { rowCount } = await db.query(
     `DELETE FROM maps WHERE last_active_at < $1 AND (corp_id IS NOT NULL OR alliance_id IS NOT NULL)`,
     [idleCutoff()],
@@ -42,7 +48,7 @@ export async function expireIdleOrgMaps(): Promise<number> {
 // being used via a share — an actively-touched map never goes idle, so it's
 // never a candidate here even if its original owner has left.
 export async function expireOrphanPersonalMaps(): Promise<number> {
-  if (!config.restrictedMode) return 0;
+  if (!config.restrictedMode || config.corpMapExpireDays <= 0) return 0;
 
   // Idle personal maps tagged with their owning account. owner_id is the account
   // (owners table); legacy maps may have it null, so fall back to the creating

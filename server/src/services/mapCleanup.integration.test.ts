@@ -131,6 +131,15 @@ describe.skipIf(!dbReady)('map cleanup (integration — real SQL)', () => {
       expect(removed).toBe(0);
       expect(await mapExists(m)).toBe(true);
     });
+
+    it('is a no-op when CORP_MAP_TIME is 0 (idle expiry disabled — the fork default)', async () => {
+      state.over = { ...state.over, corpMapExpireDays: 0 };
+      const u = await seedUser({ characterId: 13, corpId: 999 }); // not permitted
+      const m = await seedPersonalMap(u, 400);
+      const removed = await expireOrphanPersonalMaps();
+      expect(removed).toBe(0);
+      expect(await mapExists(m)).toBe(true);
+    });
   });
 
   describe('expireIdleOrgMaps', () => {
@@ -147,6 +156,15 @@ describe.skipIf(!dbReady)('map cleanup (integration — real SQL)', () => {
     it('keeps a corp map still within the grace window', async () => {
       const u = await seedUser({ characterId: 11, corpId: 1000 });
       const corp = await seedCorpMap(u, 1000, 10);
+      const removed = await expireIdleOrgMaps();
+      expect(removed).toBe(0);
+      expect(await mapExists(corp)).toBe(true);
+    });
+
+    it('is a no-op when CORP_MAP_TIME is 0 (idle expiry disabled — the fork default)', async () => {
+      state.over = { ...state.over, corpMapExpireDays: 0 };
+      const u = await seedUser({ characterId: 12, corpId: 1000 });
+      const corp = await seedCorpMap(u, 1000, 400); // over a year idle
       const removed = await expireIdleOrgMaps();
       expect(removed).toBe(0);
       expect(await mapExists(corp)).toBe(true);

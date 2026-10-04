@@ -40,6 +40,7 @@ import { runNetProbe } from './services/netProbe.js';
 import { startLocationPoller } from './services/locationPoll.js';
 import { startWhSweeper } from './services/whSweep.js';
 import { startConnLifetimeSweeper } from './services/connLifetimeSweep.js';
+import { startSigAgeSweeper } from './services/sigAgeSweep.js';
 import { startIskDonationPoller } from './services/iskDonations.js';
 import { startKillFeed } from './services/killFeed.js';
 import { startAccessRevalidation } from './services/accessRevalidate.js';
@@ -199,6 +200,11 @@ migrate()
     await seedDiscordWebhooksFromEnv();
     await seedAccessGrantsFromEnv();
     await backfillGrantedScopes().catch((err) => rootLog.warn('scope backfill failed:', err));
+    if (config.restrictedMode && config.corpMapExpireDays > 0) {
+      rootLog.info(`idle-map expiry enabled: corp/alliance maps untouched for ${config.corpMapExpireDays} day(s) are deleted (CORP_MAP_TIME)`);
+    } else {
+      rootLog.info('idle-map expiry disabled (CORP_MAP_TIME unset or 0, or solo mode)');
+    }
     await cleanupMaps();
     setInterval(cleanupMaps, 60 * 60 * 1000); // re-check hourly
     await initActivity();
@@ -210,6 +216,7 @@ migrate()
     startLocationPoller();
     startWhSweeper();
     startConnLifetimeSweeper();
+    startSigAgeSweeper();
     startIskDonationPoller();
     startStructureReaderSync();
     startWhCreditSweeper();

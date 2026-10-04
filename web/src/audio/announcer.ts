@@ -119,8 +119,8 @@ function getAudioContext(): AudioContext {
   return audioCtx;
 }
 
-// Browsers start an AudioContext suspended until a user gesture. With the
-// announcer on by default, prime it on the first interaction so an event that
+// Browsers start an AudioContext suspended until a user gesture. Once the
+// announcer is enabled, prime it on the first interaction so an event that
 // fires before the user has clicked anything can still play once they do.
 let gestureHooked = false;
 export function primeAudioOnGesture(): void {
