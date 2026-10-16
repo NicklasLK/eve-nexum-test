@@ -19,21 +19,21 @@ import {
   useMinimapPosition,
   type MinimapPosition,
 } from "../../hooks/useMinimapPosition";
+import type { Density } from '../../utils/density';
 import { useUserSetting } from "../../hooks/useUserSetting";
-import { PANEL_COLS_KEY, MAX_PANEL_COLS, clampPanelCols } from "../../utils/panelCols";
 import { normalizePlacement } from "../../hooks/useLocationTracking";
 import { NOTIFY, notifyDefault, previewAlertVolume, ALERT_VOLUME_KEY, ALERT_VOLUME_DEFAULT, EXITS_MIN_SECURITY_KEY, EXITS_MIN_SECURITY_DEFAULT, EXITS_MIN_SECURITY_OFF } from "../../utils/notificationPrefs";
 import { useResettableState } from "../../hooks/useResettableState";
 import { DEFAULT_BOOKMARK_FORMAT, BOOKMARK_TOKENS, DEFAULT_SITE_BOOKMARK_FORMAT, SITE_BOOKMARK_TOKENS } from "../../utils/signatureBookmark";
 import { toPng } from "html-to-image";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
-import { ChainExitsSection } from "./ChainExitsSection";
 import { JumpRangePane } from "./JumpRangePane";
 import { AnnouncerSection } from "./AnnouncerSection";
 import { MapSharesSection } from "./MapSharesSection";
 import { MergeMapModal } from "./MergeMapModal";
 import { AddRegionModal } from "./AddRegionModal";
 import { CustomIntelBlock } from "./CustomIntelBlock";
+import { FlagPresetsBlock } from "./FlagPresetsBlock";
 import { PatchNotesModal } from "./PatchNotesModal";
 import { ContentFilterBlock } from "./ContentFilterBlock";
 import { useIsMapOwner } from "../../hooks/useIsMapOwner";
@@ -149,7 +149,6 @@ type SectionId =
   | "connections"
   | "tracking"
   | "route"
-  | "chainExits"
   | "jumpRange"
   | "proximityAlerts"
   | "notifications"
@@ -865,6 +864,9 @@ export function MapSidebar() {
     "nexum.mapSidebar.openSection",
     "mapControls",
   );
+  // Parallel columns in the system panel's pane stack. Read here and in
+  // SystemPanel from the same key.
+  const [panelColumns, setPanelColumns] = useUserSetting<number>('nexum.systemPanel.columns', 1);
   const sectionProps = (id: SectionId) => ({
     isOpen: openSection === id,
     onToggle: () => setOpenSection((cur) => (cur === id ? null : id)),
@@ -946,8 +948,6 @@ export function MapSidebar() {
   const [exitsMinSec, setExitsMinSec] = useUserSetting<number>(EXITS_MIN_SECURITY_KEY, EXITS_MIN_SECURITY_DEFAULT);
   const [alertVolume, setAlertVolume] = useUserSetting<number>(ALERT_VOLUME_KEY, ALERT_VOLUME_DEFAULT);
   const setPanelSideBySide = useMapStore((s) => s.setPanelSideBySide);
-  const [panelColsRaw, setPanelCols] = useUserSetting<number>(PANEL_COLS_KEY, 1);
-  const panelCols = clampPanelCols(panelColsRaw);
   const setCompactMode = useMapStore((s) => s.setCompactMode);
   const showMinimap = useMapStore((s) => s.showMinimap);
   const setShowMinimap = useMapStore((s) => s.setShowMinimap);
@@ -961,6 +961,7 @@ export function MapSidebar() {
   const showStatics = useMapStore((s) => s.showStatics);
   const setShowStatics = useMapStore((s) => s.setShowStatics);
   const [showUndivedWh, setShowUndivedWh] = useUserSetting<boolean>('nexum.map.showUndivedWh', true);
+  const [showRegionBorders, setShowRegionBorders] = useUserSetting<boolean>('nexum.map.showRegionBorders', false);
   const easyConnect = useMapStore((s) => s.easyConnect);
   const setEasyConnect = useMapStore((s) => s.setEasyConnect);
   const mapOptionsOpen = useMapStore((s) => s.mapOptionsOpen);
@@ -972,6 +973,7 @@ export function MapSidebar() {
   const routeMode = useMapStore((s) => s.routeMode);
   const setRouteMode = useMapStore((s) => s.setRouteMode);
   const uiZoom = useMapStore((s) => s.uiZoom);
+  const [density, setDensity] = useUserSetting<Density>('nexum.ui.density', 'comfortable');
   const setUiZoom = useMapStore((s) => s.setUiZoom);
   const optimizeConnections = useMapStore((s) => s.optimizeConnections);
   const requestAutoLayout = useMapStore((s) => s.requestAutoLayout);
@@ -1315,36 +1317,36 @@ export function MapSidebar() {
               className={`toolbar__toggle${panelSideBySide ? " toolbar__toggle--on" : ""}`}
               onClick={() => setPanelSideBySide(!panelSideBySide)}
               aria-pressed={panelSideBySide}
+              data-tooltip={t("mapSidebar.panelLayoutTooltip")}
             >
               {panelSideBySide ? t("mapSidebar.panelBeside") : t("mapSidebar.panelBelow")}
             </button>
           </div>
 
-          {/* Column count for the docked pane stack. Only the below-map
-              layout has the width for it — beside the map the stack is
-              always one column, so the picker is disabled there. */}
-          <div className="map-sidebar__row">
-            <label className="map-sidebar__label">{t("mapSidebar.panelColumns")}</label>
-            <div
-              className="map-sidebar__btn-group map-sidebar__btn-group--row"
-              role="group"
-              aria-label={t("mapSidebar.panelColumns")}
-            >
-              {Array.from({ length: MAX_PANEL_COLS }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={`map-sidebar__btn-group-item${panelCols === n ? " map-sidebar__btn-group-item--active" : ""}`}
-                  onClick={() => setPanelCols(n)}
-                  aria-pressed={panelCols === n}
-                  disabled={panelSideBySide}
-                >
-                  {n}
-                </button>
-              ))}
+          {/* Split the pane stack into parallel columns, so notes or killboard
+              can sit BESIDE signatures rather than below them. Only offered in
+              the below-the-map layout: the beside layout is a narrow strip and
+              splitting it would leave both halves unreadable. */}
+          {!panelSideBySide && (
+            <div className="map-sidebar__row">
+              <label className="map-sidebar__label">{t("mapSidebar.panelColumns")}</label>
+              <div
+                className="map-sidebar__btn-group map-sidebar__btn-group--inline"
+                data-tooltip={t("mapSidebar.panelColumnsTooltip")}
+              >
+                {[1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    className={`toolbar__toggle${panelColumns === n ? " toolbar__toggle--on" : ""}`}
+                    onClick={() => setPanelColumns(n)}
+                    aria-pressed={panelColumns === n}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
-          <p className="map-sidebar__help">{t("mapSidebar.panelColumnsHelp")}</p>
+          )}
 
           <div className="map-sidebar__row">
             <label className="map-sidebar__label">{t("mapSidebar.compact")}</label>
@@ -1387,6 +1389,18 @@ export function MapSidebar() {
               aria-pressed={showUndivedWh}
             >
               {showUndivedWh ? t("actions.on") : t("actions.off")}
+            </button>
+          </div>
+
+          <div className="map-sidebar__row">
+            <label className="map-sidebar__label">{t("mapSidebar.showRegionBorders")}</label>
+            <button
+              className={`toolbar__toggle${showRegionBorders ? " toolbar__toggle--on" : ""}`}
+              onClick={() => setShowRegionBorders(!showRegionBorders)}
+              aria-pressed={showRegionBorders}
+              data-tooltip={t("mapSidebar.showRegionBordersTooltip")}
+            >
+              {showRegionBorders ? t("actions.on") : t("actions.off")}
             </button>
           </div>
 
@@ -1512,6 +1526,8 @@ export function MapSidebar() {
               {addRegionOpen && <AddRegionModal onClose={() => setAddRegionOpen(false)} />}
             </>
           )}
+
+          <FlagPresetsBlock />
         </CollapsibleSection>
 
         {/* Shared bookmark formats (wormhole + relic/data/gas) for this map.
@@ -1598,12 +1614,6 @@ export function MapSidebar() {
           </p>
         </CollapsibleSection>
 
-        <CollapsibleSection
-          title={t("mapSidebar.sections.chainExits")}
-          {...sectionProps("chainExits")}
-        >
-          <ChainExitsSection />
-        </CollapsibleSection>
 
         <CollapsibleSection title={t("mapSidebar.sections.jumpRange")} {...sectionProps("jumpRange")}>
           <JumpRangePane />
@@ -1746,6 +1756,14 @@ export function MapSidebar() {
         <CollapsibleSection title={t("mapSidebar.sections.activity")} {...sectionProps("activity")}>
           <div className="map-sidebar__hint">
             {t("mapSidebar.activityHint")}
+          </div>
+          <SettingToggle
+            settingKey="nexum.activity.combined"
+            label={t("mapSidebar.activityCombined")}
+            defaultOn={false}
+          />
+          <div className="map-sidebar__hint">
+            {t("mapSidebar.activityCombinedHint")}
           </div>
           <SettingToggle settingKey="nexum.activity.showJumps" label={t("mapSidebar.activityJumps")} />
           <SettingToggle
@@ -1991,6 +2009,17 @@ export function MapSidebar() {
                         {Math.round(uiZoom * 100)}%
                       </button>
                     </div>
+                  </div>
+                  <div className="map-sidebar__row">
+                    <label className="map-sidebar__label" htmlFor="ui-density">{t("mapSidebar.density")}</label>
+                    <Select id="ui-density" value={density} onChange={(v) => setDensity(v as Density)} options={[
+                      { value: "comfortable", label: t("mapSidebar.densityOptions.comfortable") },
+                      { value: "compact",     label: t("mapSidebar.densityOptions.compact") },
+                      { value: "dense",       label: t("mapSidebar.densityOptions.dense") },
+                    ]} />
+                  </div>
+                  <div className="map-sidebar__hint">
+                    {t("mapSidebar.densityHint")}
                   </div>
                   <div className="map-sidebar__row">
                     <label className="map-sidebar__label" htmlFor="placement-dir">{t("mapSidebar.placement")}</label>
