@@ -116,6 +116,7 @@ export async function loadFullMap(mapId: string) {
               allow_as_merge_destination  AS "allowAsMergeDestination",
               lazy_remove_wormholes       AS "lazyRemoveWormholes",
               skip_kspace                 AS "skipKspace",
+              cross_map_sync              AS "crossMapSync",
               collapse_grace_hours        AS "collapseGraceHours",
               collapse_action             AS "collapseAction",
               bookmark_format             AS "bookmarkFormat",
