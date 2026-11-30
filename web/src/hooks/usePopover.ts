@@ -2,8 +2,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 
 export interface PopoverPos {
   left:       number;
-  top:        number;  // always placed below the trigger
-  maxHeight:  number;  // available height below so the list stays on-screen + scrollable
+  top:        number;  // below the trigger, or above it near the window's bottom
+  maxHeight:  number;  // room on that side, so the list stays on-screen + scrollable
 }
 
 // Nearest scrollable ancestor — the panel/pane the trigger lives in. Used to
@@ -19,10 +19,14 @@ function scrollParentOf(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
+// Below this much room, a list that's taller opens upward instead (when
+// there's more room above).
+const MIN_COMFORTABLE = 200;
+
 // Shared popover plumbing for the wormhole / leads-to dropdowns. Owns the
-// open/close state, a viewport-aware position (always opens downward, follows
-// page scroll, and caps its height to the room below so the last options stay
-// reachable), and the outside-click handler — leaves the button look and
+// open/close state, a viewport-aware position (opens downward unless there's
+// barely any room below, follows page scroll, and caps its height to the room
+// it has so the last options stay reachable), and the outside-click handler — leaves the button look and
 // dropdown contents to the caller.
 export function usePopover() {
   const [open, setOpen] = useState(false);
@@ -31,9 +35,9 @@ export function usePopover() {
   const dropdownRef = useRef<HTMLDivElement>(null);
   const scrollParentRef = useRef<HTMLElement | null>(null);
 
-  // Recompute from the trigger's current viewport rect. Always open downward
-  // (flipping up read as odd); cap the height to the room below so the dropdown
-  // never runs off-screen — the list scrolls within whatever height is left.
+  // Recompute from the trigger's current viewport rect. Open downward unless
+  // that leaves too little room; cap the height to the room it has so the
+  // dropdown never runs off-screen — the list scrolls within it.
   // Horizontally it opens at the trigger's left edge but is pulled back inside
   // the viewport when its own width would spill past the right edge — a trigger
   // hugging the right-docked sidebar with sentence-long options did exactly that.
@@ -49,12 +53,39 @@ export function usePopover() {
     }
     const margin = 8;
     const top = rect.bottom + 2;
-    const spaceBelow = Math.max(0, window.innerHeight - top - margin);
+    // The visible height, taking the smallest the browser reports. On the Linux
+    // desktop app innerHeight alone came out taller than the window, so the
+    // list ran off the bottom and its last options (K-space) couldn't be reached.
+    const viewH = Math.min(
+      window.innerHeight,
+      document.documentElement.clientHeight || Infinity,
+      window.visualViewport?.height ?? Infinity,
+    );
+    // Where the dropdown really lands can differ from `top` (a transformed
+    // panel shifts a fixed-position child): measure it once it's on screen and
+    // allow for the difference.
+    const drawnTop = dropdownRef.current?.getBoundingClientRect().top;
+    const shift = drawnTop != null && dropdownRef.current?.style.top
+      ? drawnTop - parseFloat(dropdownRef.current.style.top)
+      : 0;
+    const spaceBelow = Math.max(0, viewH - (top + shift) - margin);
+    // Downward by default. A trigger near the bottom of the window left only a
+    // sliver below (a few pixels for the last sig row), so open upward when
+    // the list won't fit below and there's more room above.
+    const dd = dropdownRef.current;
+    const natural = dd
+      ? Array.from(dd.children).reduce((h, c) => h + (c as HTMLElement).scrollHeight, 0) + (dd.offsetHeight - dd.clientHeight)
+      : 0;
+    const spaceAbove = Math.max(0, rect.top - 2 - margin - shift);
+    const up = natural > 0 && spaceBelow < Math.min(natural, MIN_COMFORTABLE) && spaceAbove > spaceBelow;
     // Not mounted yet on the very first call (openAt runs before render); the
     // layout effect below re-runs this once it is, before the frame paints.
-    const width = dropdownRef.current?.offsetWidth ?? 0;
+    const width = dd?.offsetWidth ?? 0;
     const left = Math.max(margin, Math.min(rect.left, window.innerWidth - margin - width));
-    setPos({ left, top, maxHeight: spaceBelow });
+    const next = up
+      ? { left, top: rect.top - 2 - Math.min(natural, spaceAbove), maxHeight: spaceAbove }
+      : { left, top, maxHeight: spaceBelow };
+    setPos((p) => (p.left === next.left && p.top === next.top && p.maxHeight === next.maxHeight ? p : next));
   }, []);
 
   const openAt = useCallback(() => {

@@ -1,8 +1,10 @@
 import './debug'
+import './utils/installPrompt' // catch the browser's install offer, which fires early
 import i18n, { ensureLanguage } from './i18n' // initialise i18next before any component renders
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './styles/tokens.css' // design tokens — load before any other CSS
+import './styles/themes.css' // colour themes: re-derive the chrome tokens (utils/themes.ts)
 import './index.css'
 // Shared global styles, relocated verbatim out of App.css (Phase 2 bucket-2).
 import './styles/buttons.css' // shared icon-button primitives
@@ -21,6 +23,22 @@ import './styles/cards.css' // draggable info cards + floating panel
 import './styles/panels.css' // side panel, mass tracker, chain-effect summary (uses .btn from buttons.css)
 import './styles/landing.css' // public landing page + interactive demo
 import App from './App.tsx'
+import { ErrorBoundary } from './components/ErrorBoundary'
+import { startUpdateCheck } from './utils/updateCheck'
+import { clearXTab } from './hooks/crossTabPoll'
+import { isDesktop } from './desktop/bridge'
+
+// Back from an EVE login (sign-in, added character, changed access): what the
+// character allows may have changed, so drop every shared poll value before
+// any panel starts and reuses one read under the old access.
+{
+  const p = new URLSearchParams(window.location.search)
+  if (p.has('access_updated') || p.has('added') || p.get('login') === 'success') clearXTab()
+}
+
+// The desktop app on Linux: its webview needs its own scrollbar rule
+// (index.css).
+if (isDesktop() && /Linux/.test(navigator.userAgent)) document.documentElement.dataset.desktopOs = 'linux'
 
 // Wait for the detected language's strings before the first paint. Only
 // English ships with the app, so rendering immediately would show a frame of
@@ -31,7 +49,10 @@ import App from './App.tsx'
 void ensureLanguage(i18n.language).finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
-      <App />
+      <ErrorBoundary>
+        <App />
+      </ErrorBoundary>
     </StrictMode>,
   )
+  startUpdateCheck()
 })

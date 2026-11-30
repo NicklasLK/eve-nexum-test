@@ -31,9 +31,11 @@ import stormsRouter       from './routes/storms.js';
 import scoutRouter        from './routes/scout.js';
 import routeRouter        from './routes/route.js';
 import { flagPresetsRouter } from './routes/flagPresets.js';
+import { backgroundsRouter } from './routes/backgrounds.js';
 import wormholesRouter    from './routes/wormholes.js';
 import releasesRouter     from './routes/releases.js';
 import { loadRouteGraph } from './services/routeGraph.js';
+import { startBlueLootRefresher } from './services/blueLoot.js';
 import { seedDiscordWebhooksFromEnv } from './services/discordSeed.js';
 import { seedAccessGrantsFromEnv } from './services/accessGrantsSeed.js';
 import { expireIdleOrgMaps, expireOrphanPersonalMaps } from './services/mapCleanup.js';
@@ -48,6 +50,7 @@ import { startKillFeed } from './services/killFeed.js';
 import { startAccessRevalidation } from './services/accessRevalidate.js';
 import { startTelemetry } from './services/telemetry.js';
 import { telemetryRouter } from './routes/telemetry.js';
+import { usageRouter } from './routes/usage.js';
 import { adminRouter, adminReadRouter, reportsRouter } from './routes/admin.js';
 import { standingsRouter } from './routes/standings.js';
 import { keysRouter } from './routes/keys.js';
@@ -60,8 +63,18 @@ import { bridgeServicesRouter } from './routes/bridgeServices.js';
 import { startStructureReaderSync } from './services/structureReaderSync.js';
 import { startWhCreditSweeper } from './services/whCredit.js';
 import { backfillGrantedScopes } from './services/scopeBackfill.js';
+import { dscanRouter } from './routes/dscan.js';
+import { pilotsRouter } from './routes/pilots.js';
+import { startDscanSweeper } from './services/dscan.js';
+import { startSightingSweeper } from './services/pilotSightings.js';
+import { startMapAuditPruner } from './services/mapAudit.js';
+import { startPvpHistory } from './services/pvpHistory.js';
+import { startKillStore } from './services/killStore.js';
 import { authLimiter, esiLimiter, publicLimiter, appLimiter } from './middleware/rateLimits.js';
 import { originGuard } from './middleware/originGuard.js';
+import { slowRequests } from './middleware/slowRequests.js';
+import { startFreezeDetector } from './services/freezeDetector.js';
+import { startHangWatchdog } from './services/hangWatchdog.js';
 import { createLogger } from './utils/logger.js';
 
 const rootLog = createLogger('http');
@@ -75,6 +88,8 @@ const PORT = process.env.PORT ?? 3001;
 // IP-keyed rate limit is bucketed on.
 app.set('trust proxy', config.trustProxy);
 app.disable('x-powered-by');
+// First, so the time counted includes everything after it (sessions included).
+app.use(slowRequests);
 
 // Default Helmet is safe for a JSON API: HSTS (HTTPS only), nosniff,
 // frameguard=deny, referrer-policy=no-referrer, etc. This server only ever
@@ -95,7 +110,17 @@ app.use(cors({
   origin: process.env.FRONTEND_URL ?? 'http://localhost:5174',
   credentials: true,
 }));
-app.use(express.json({ limit: '2mb' }));
+// inflate: false refuses compressed request bodies (415). Nothing we serve
+// sends them, and body-parser < 1.20.9 can be stalled by trailing bytes after
+// a compressed body (GHSA, Dependabot #58) -- this closes that path outright.
+const jsonBody = express.json({ limit: '2mb', inflate: false });
+// Map import reads its own body, with a larger cap, once the router has
+// checked the session (routes/maps.ts) -- so a big upload is never parsed for
+// someone who isn't signed in.
+app.use((req, res, next) => {
+  if (req.method === 'POST' && req.path === '/api/maps/import') { next(); return; }
+  jsonBody(req, res, next);
+});
 
 // Derive cookie.secure from FRONTEND_URL's protocol rather than NODE_ENV.
 // Tying it to NODE_ENV breaks the common "production build running over plain
@@ -135,6 +160,7 @@ app.use('/auth', appLimiter, authRouter);
 app.use('/api/systems', publicLimiter, systemsRouter);
 app.use('/api/sde', publicLimiter, sdeRouter);
 app.use('/api/telemetry', publicLimiter, telemetryRouter);
+app.use('/api/usage', publicLimiter, usageRouter);
 app.use('/api/regions', appLimiter, regionsRouter);
 app.use('/api/maps', appLimiter, mapsRouter);
 app.use('/api/jump-plans', appLimiter, jumpPlansRouter);
@@ -154,6 +180,7 @@ app.use('/api/storms',      esiLimiter, stormsRouter);
 app.use('/api/scout',       esiLimiter, scoutRouter);
 app.use('/api/route',       esiLimiter, routeRouter);
 app.use('/api/flag-presets', appLimiter, flagPresetsRouter);
+app.use('/api/backgrounds', appLimiter, backgroundsRouter);
 app.use('/api/wormholes',   esiLimiter, wormholesRouter);
 app.use('/api/admin/reports',     appLimiter, reportsRouter);
 app.use('/api/admin',             appLimiter, adminReadRouter);
@@ -171,8 +198,18 @@ app.use('/api/search',            esiLimiter, searchRouter);
 app.use('/api/fleet-routes',      esiLimiter, fleetRoutesRouter);
 app.use('/api/jump-bridges',      appLimiter, jumpBridgesRouter);
 app.use('/api/bridge-services',   appLimiter, bridgeServicesRouter);
+// D-scan analyser. Public: creating and viewing a scan needs no login (the
+// app limiter keys anonymous callers by IP; creation has its own tighter cap).
+app.use('/api/dscan',             appLimiter, dscanRouter);
+app.use('/api/pilots',            appLimiter, pilotsRouter);
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
+
+// Round-trip probe for the toolbar's Nexum latency. Empty and never cached, so
+// the time measured is the network plus Express, nothing else.
+app.get('/api/ping', publicLimiter, (_req, res) => {
+  res.set('Cache-Control', 'no-store').status(204).end();
+});
 
 // Catch-all error middleware. Logs the failure with method+path for triage
 // and returns a generic 500 — stack traces stay in the server logs rather
@@ -185,6 +222,12 @@ app.get('/health', (_req, res) => res.json({ ok: true }));
 app.use((err: Error & { status?: number; type?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
   if (err.type === 'entity.parse.failed') {
     res.status(400).json({ error: 'Invalid JSON body' });
+    return;
+  }
+  // A compressed body, refused by inflate: false above. Expected noise, not
+  // a server fault, so it is answered without logging.
+  if (err.type === 'encoding.unsupported') {
+    res.status(415).json({ error: 'Compressed request bodies are not supported' });
     return;
   }
   rootLog.error(`${req.method} ${req.originalUrl} →`, err);
@@ -226,6 +269,14 @@ migrate()
     startWhCreditSweeper();
     startAccessRevalidation();
     startKillFeed();
+    startPvpHistory();
+    startKillStore();
+    startDscanSweeper();
+    startSightingSweeper();
+    startMapAuditPruner();
+    startFreezeDetector();
+    startHangWatchdog();
+    startBlueLootRefresher();
     void startTelemetry();
   })
   .catch((err) => { console.error('Migration failed:', err); process.exit(1); });

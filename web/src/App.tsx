@@ -1,19 +1,24 @@
+import { OffMapNotice } from './components/map/OffMapNotice';
 import { lazy, Suspense, useEffect } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
 import { AuthProvider } from './context/AuthProvider';
 import { useAuth, isAdminRole } from './context/AuthContext';
 import { seedUserSettings, readUserSetting, useUserSetting } from './hooks/useUserSetting';
+import { THEME_KEY, THEME_DEFAULT, CUSTOM_THEMES_KEY, THEME_INTENSITY_KEY, THEME_INTENSITY_DEFAULT, applyTheme, parseCustomThemes } from './utils/themes';
+import { applyMapMarkers, HOME_COLOR_KEY, HOME_COLOR_DEFAULT, HERE_COLOR_KEY, HERE_COLOR_DEFAULT, HERE_PULSE_KEY, HERE_PULSE_DEFAULT, HOME_SHAPE_KEY, HOME_SHAPE_DEFAULT, applyHomeShape } from './utils/mapMarkers';
 import { MapCanvas } from './components/map/MapCanvas';
 import { SystemPanel } from './components/ui/SystemPanel';
 import { ConnectionPanel } from './components/ui/ConnectionPanel';
 import { Toolbar } from './components/ui/Toolbar';
 import { MapSidebar } from './components/ui/MapSidebar';
-import { Sidebar } from './components/ui/Sidebar';
+import { Sidebar, PopoutView } from './components/ui/Sidebar';
 import { ProximityOptInModal } from './components/ui/ProximityOptInModal';
+import { AnnouncerOptInModal } from './components/ui/AnnouncerOptInModal';
 import { CommandPaletteModal } from './components/ui/CommandPaletteModal';
 import { Toaster } from './components/ui/Toaster';
 import { toast } from './utils/toastStore';
 import { useRefreshLastKnown } from './hooks/useRefreshLastKnown';
+import { SCAN_ROUTE_RE } from './utils/dscanView';
 
 // Route-level code splitting. Each of these is reached by exactly one branch
 // of the switch in AppShell, and most people hit none of them:
@@ -24,6 +29,10 @@ import { useRefreshLastKnown } from './hooks/useRefreshLastKnown';
 const LandingPage   = lazy(() => import('./components/ui/LandingPage').then((m) => ({ default: m.LandingPage })));
 const AdminPage     = lazy(() => import('./components/ui/AdminPage').then((m) => ({ default: m.AdminPage })));
 const SharedMapView = lazy(() => import('./components/ui/SharedMapView').then((m) => ({ default: m.SharedMapView })));
+// The public d-scan analyser page (#/dscan, #/dscan/<id>).
+const DscanPage     = lazy(() => import('./components/dscan/DscanPage').then((m) => ({ default: m.DscanPage })));
+// The public usage figures (#/usage/<token>), the link made in Reports.
+const UsagePage     = lazy(() => import('./components/usage/UsagePage').then((m) => ({ default: m.UsagePage })));
 
 // The same screen the auth check already shows while it waits, reused so a
 // route chunk arriving looks like loading rather than like a flicker.
@@ -46,6 +55,10 @@ import { useHashRoute } from './hooks/useHashRoute';
 import { usePageviewTracking } from './hooks/usePageviewTracking';
 import { useIdleLock } from './hooks/useIdleLock';
 import { LockScreen } from './components/ui/LockScreen';
+import { ScopePickerModal } from './components/ui/ScopePickerModal';
+import { startScanPaste } from './desktop/scanPaste';
+import { startIntel } from './desktop/intel';
+import { POPOUT_PANE, startPopoutHost, startPopoutWindow } from './utils/popout';
 
 // Which signed-in user we've already hydrated prefs/settings for. MapApp
 // unmounts when you navigate away (e.g. to /admin) and re-mounts on return;
@@ -83,6 +96,15 @@ function MapApp() {
     return () => { document.documentElement.style.removeProperty('--font-scale'); };
   }, [uiZoom, resetUniformSizes]);
 
+  // Desktop app only (a no-op in a browser): probe-scanner results the app
+  // picks up from the clipboard arrive as a paste on the map.
+  useEffect(() => startScanPaste(), []);
+  // Desktop app only: intel-channel reports pulse the systems they name.
+  useEffect(() => startIntel(!!POPOUT_PANE), []);
+  // A pop-out window: close when its pane is brought back (utils/popout.ts).
+  useEffect(() => startPopoutWindow(), []);
+  useEffect(() => startPopoutHost(), []);
+
   // Colour-vision mode → data attribute on <html>; the --cv-* palette
   // overrides in those sheets key off it. 'off' (or unset) leaves the defaults.
   const [colorVision] = useUserSetting<string>('nexum.a11y.colorVision', 'off');
@@ -93,6 +115,26 @@ function MapApp() {
       delete document.documentElement.dataset.colorVision;
     }
   }, [colorVision]);
+
+  // Colour theme → data-theme on <html>; styles/themes.css re-derives the
+  // chrome tokens from it. The default leaves tokens.css as it is.
+  const [theme] = useUserSetting<string>(THEME_KEY, THEME_DEFAULT);
+  const [customThemes] = useUserSetting<unknown>(CUSTOM_THEMES_KEY, []);
+  const [themeIntensity] = useUserSetting<number>(THEME_INTENSITY_KEY, THEME_INTENSITY_DEFAULT);
+  useEffect(() => { applyTheme(theme, parseCustomThemes(customThemes), themeIntensity); },
+    [theme, customThemes, themeIntensity]);
+
+  // The home system's outline shape → data-home-shape on <html>.
+  const [homeShape] = useUserSetting<string>(HOME_SHAPE_KEY, HOME_SHAPE_DEFAULT);
+  useEffect(() => { applyHomeShape(homeShape); }, [homeShape]);
+
+  // Home / you-are-here marker colours and pulse strength → CSS variables.
+  const [homeColor] = useUserSetting<string>(HOME_COLOR_KEY, HOME_COLOR_DEFAULT);
+  const [hereColor] = useUserSetting<string>(HERE_COLOR_KEY, HERE_COLOR_DEFAULT);
+  const [herePulse] = useUserSetting<string>(HERE_PULSE_KEY, HERE_PULSE_DEFAULT);
+  useEffect(() => {
+    applyMapMarkers(homeColor, hereColor, herePulse);
+  }, [homeColor, hereColor, herePulse]);
 
   // Interface density → data attribute on <html>, same mechanism as the colour
   // palette above. This is the box metrics around the text; --font-scale above
@@ -143,10 +185,20 @@ function MapApp() {
 
   const panelSideBySide = useMapStore((s) => s.panelSideBySide);
 
-  useLocationTracking(!!mapId);
+  // A pop-out window shows one pane. It loads the map like the main window,
+  // but tracks no jumps and speaks no announcements: the main window does.
+  useLocationTracking(!!mapId && !POPOUT_PANE);
   useMapEventStream();
-  useAnnouncerEvents();
+  useAnnouncerEvents(!POPOUT_PANE);
   useMapPresence();
+
+  if (POPOUT_PANE) {
+    return (
+      <ReactFlowProvider>
+        <PopoutView id={POPOUT_PANE} />
+      </ReactFlowProvider>
+    );
+  }
 
   return (
     <ReactFlowProvider>
@@ -162,6 +214,7 @@ function MapApp() {
             <div className="layout__map">
               <MapCanvas />
               <MapSidebar />
+              <OffMapNotice />
             </div>
             {selectedSystemId && <SystemPanel />}
             {selectedConnectionId && <ConnectionPanel />}
@@ -169,6 +222,7 @@ function MapApp() {
         </div>
       </div>
       <ProximityOptInModal />
+      <AnnouncerOptInModal />
       <CommandPaletteModal />
     </ReactFlowProvider>
   );
@@ -181,6 +235,9 @@ function AppShell() {
   // Share links bypass the auth gate (see the early return below); computed up
   // here so the analytics page label can account for them too.
   const shareMatch = path.match(/^\/share\/([0-9a-fA-F-]{36})$/);
+  // The d-scan analyser is public too: anyone can paste a scan or open a link.
+  const dscanMatch = SCAN_ROUTE_RE.exec(path);
+  const usageMatch = path.match(/^\/usage\/([A-Za-z0-9_-]{20,64})$/);
 
   // Logical page for GA4. Landing and map share the same '/' URL, so we send a
   // view-derived path rather than the raw URL: '/landing' when signed out,
@@ -190,7 +247,11 @@ function AppShell() {
     ? null
     : shareMatch
       ? '/share'
-      : !user
+      : usageMatch
+        ? '/usage'
+      : dscanMatch
+        ? '/dscan'
+        : !user
         ? '/landing'
         : path.startsWith('/admin') && (user.canViewReports || (isAdminRole(user.role) && (user.corpMode || user.allianceMode)))
           ? path
@@ -209,17 +270,21 @@ function AppShell() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const added = params.get('added');
+    // After "Change what nexum can access": the character re-authorised with its
+    // new set of scopes.
+    const accessUpdated = params.get('access_updated');
     const linkError = params.get('link_error');
     const elevated = params.get('elevated') === '1';
     const elevateError = params.get('elevate_error');
     // The server adds ?login=success only on the redirect right after a real
     // EVE SSO login — so this fires once per login, not on every page load.
     const loggedIn = params.get('login') === 'success';
-    if (!added && !linkError && !loggedIn && !elevated && !elevateError) return;
+    if (!added && !accessUpdated && !linkError && !loggedIn && !elevated && !elevateError) return;
     // Strip the params synchronously so a refresh — or StrictMode's dev
     // re-run of this effect — doesn't repeat the toast / re-fire analytics.
     const url = new URL(window.location.href);
     url.searchParams.delete('added');
+    url.searchParams.delete('access_updated');
     url.searchParams.delete('link_error');
     url.searchParams.delete('login');
     url.searchParams.delete('elevated');
@@ -237,6 +302,7 @@ function AppShell() {
     // StrictMode's mount/unmount/remount would cancel it and nothing shows.
     setTimeout(() => {
       if (added) toast.success(i18n.t('account.characterAdded', { name: added }));
+      if (accessUpdated) toast.success(i18n.t('scopes.updated', { name: accessUpdated }));
       if (linkError) toast.error(i18n.t(linkError === 'not_in_corp' ? 'account.linkFailedNotInCorp' : 'account.linkFailed'));
       if (elevated) toast.success(i18n.t('account.elevated'));
       if (elevateError) toast.error(i18n.t(elevateError === 'wrong_character' ? 'account.elevateWrongCharacter' : 'account.elevateFailed'));
@@ -247,8 +313,13 @@ function AppShell() {
   // be able to load the map without ever seeing the landing page. Matched
   // (shareMatch is computed above) BEFORE the user/loading checks below.
   if (shareMatch) return <Suspense fallback={<RouteLoading />}><SharedMapView token={shareMatch[1]} /></Suspense>;
+  if (usageMatch) return <Suspense fallback={<RouteLoading />}><UsagePage token={usageMatch[1]} /></Suspense>;
 
   if (loading) return <RouteLoading />;
+
+  // After the auth check rather than before it, unlike share links: the page
+  // offers "back to map" or "home" depending on whether you are logged in.
+  if (dscanMatch) return <Suspense fallback={<RouteLoading />}><DscanPage id={dscanMatch[1]} /></Suspense>;
 
   if (!user) return <Suspense fallback={<RouteLoading />}><LandingPage /></Suspense>;
 
@@ -272,6 +343,7 @@ export default function App() {
     <AuthProvider>
       <AppShell />
       <Toaster />
+      <ScopePickerModal />
       <TooltipLayer />
     </AuthProvider>
   );

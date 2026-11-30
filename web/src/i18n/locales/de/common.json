@@ -7,11 +7,17 @@
     "showRoute": "{{mode}} Route anzeigen",
     "hideRoute": "{{mode}} Route ausblenden",
     "modeShortest": "kürzeste",
+    "modeSafer": "Gefahr meiden",
     "modeSecure": "sichere"
   },
   "account": {
     "switchCharacter": "Charakter wechseln",
     "addCharacter": "Charakter hinzufügen",
+    "shareSettings": "Einstellungen zwischen Charakteren teilen",
+    "shareSettingsHint": "Wenn aktiv, nutzen alle Charaktere dieses Kontos dieselben Einstellungen, außer Sprungfertigkeiten. Beim Einschalten werden die zuletzt geänderten Einstellungen auf die anderen Charaktere übertragen.",
+    "shareSettingsFailed": "Teilen der Einstellungen konnte nicht geändert werden",
+    "installApp": "Als App installieren",
+    "installAppHint": "Nexum in einem eigenen Fenster öffnen, mit eigenem Symbol im Dock oder in der Taskleiste.",
     "blocked": "blockiert",
     "characterAdded": "{{name}} hinzugefügt",
     "switchTo": "Zu {{name}} wechseln",
@@ -46,6 +52,28 @@
     "loading": "Aktivität wird geladen…",
     "peak": "Max. {{value}}"
   },
+  "pvp": {
+    "loading": "PvP-Aktivität wird geladen…",
+    "loadFailed": "PvP-Aktivität konnte nicht geladen werden.",
+    "noHistory": "Noch kein PvP-Verlauf. Spielerkills hier werden ab jetzt erfasst.",
+    "noneInDays_one": "Keine Kills hier am letzten Tag.",
+    "noneInDays_other": "Keine Kills hier in den letzten {{count}} Tagen.",
+    "busiestNow": "Jetzt am aktivsten ({{time}})",
+    "busiestNext": "Am aktivsten um {{time}}, in {{n}} Std.",
+    "quietAhead": "Die nächsten 24 Stunden ruhig",
+    "killsInDays": "{{n}} in {{days}} T.",
+    "recent": "Live-Feed: {{n}} in den letzten 24 Std.",
+    "chartLabel": "Spielerkills nach Tageszeit für die nächsten 24 Stunden",
+    "barTitle": "{{day}} {{time}}: {{n}}",
+    "now": "jetzt",
+    "noteZkill": "Kills nach Wochentag und Stunde aus den letzten 90 Tagen von zKillboard, angezeigt in {{zone}}. Wärmere Balken sind meist aktiver.",
+    "noteLive": "zKillboard ist nicht erreichbar, daher werden die hier bisher erfassten Kills verwendet.",
+    "timesIn": "Zeiten in",
+    "zoneAuto": "Lokal ({{zone}})",
+    "zoneUtc": "EVE-Zeit (UTC)",
+    "zoneSearch": "Zeitzonen suchen",
+    "zoneNoMatches": "Keine passende Zeitzone"
+  },
   "addSystem": {
     "title": "System hinzufügen",
     "systemName": "Systemname",
@@ -75,7 +103,8 @@
       "discord": "Discord",
       "audit": "Audit-Log",
       "flags": "Flaggen-Vorlagen",
-      "defaults": "Standard-Layout"
+      "defaults": "Standard-Layout",
+      "backgrounds": "Hintergründe"
     },
     "access": {
       "title": "Anmeldezugang",
@@ -126,8 +155,8 @@
       "syncing": "Wird synchronisiert…",
       "syncHint": "Die neuesten Corp-/Allianz-Kontakte von ESI abrufen, damit die Positiv-Standing-Prüfungen aktuelle Daten verwenden.",
       "syncOk": "Standings synchronisiert — {{count}} Kontakte.",
-      "syncNotInOrg": "Dein Charakter ist nicht in der Corp/Allianz dieser Instanz und kann deren Kontakte daher nicht lesen. Ein Mitglied der konfigurierten Corp/Allianz mit der Ingame-Rolle „Kontaktmanager“ muss sich anmelden und synchronisieren.",
-      "syncNoRole": "Synchronisiert, aber Ihr Charakter konnte die Corp-/Allianz-Kontaktliste nicht lesen. Er benötigt die Ingame-Rolle Contact Manager (Corp) bzw. die Allianz-Executor-Rolle sowie den Kontakte-Scope — Standing-basierter Zugang erfordert einen Charakter, der sie hat.",
+      "syncNotInOrg": "Dein Charakter ist nicht in der Corp/Allianz dieser Instanz und kann deren Kontakte daher nicht lesen. Jedes Mitglied der konfigurierten Corp/Allianz kann sich anmelden und synchronisieren; eine Ingame-Rolle ist nicht nötig.",
+      "syncNoRole": "Synchronisiert, aber dein Charakter konnte die Corp-/Allianz-Kontaktliste nicht lesen. Melde dich erneut an und erlaube Corp- und Allianzkontakte: Standing-basierter Zugang braucht mindestens ein Mitglied, das dies erlaubt hat.",
       "syncFailed": "Standings-Synchronisierung fehlgeschlagen.",
       "readonlyNote": "Jede hier hinzugefügte Corp, Allianz oder Charakter beginnt schreibgeschützt (read-only). Sie müssen sich mindestens einmal anmelden, bevor Sie ihnen eine Rolle zuweisen können (im Tab Benutzer).",
       "syncDelay": "Hinweis: EVE kann bis zu ~15 Minuten brauchen, um Kontaktänderungen an ESI zu übermitteln — ein gerade im Spiel gesetztes Standing erscheint bei einer Synchronisierung daher möglicherweise noch nicht.",
@@ -150,7 +179,10 @@
       "inviteMailSubject": "Eine Einladung zu Nexum",
       "inviteMailBody": "Kartografiere mit uns auf Nexum — ein Live-Wurmloch-Mapper für EVE.\n\nDein Zugang ist bereits eingerichtet: Melde dich mit EVE SSO an, und die Karten sind da.\n\n%URL%",
       "inviteMailNoClient": "EVE konnte deinen Client nicht erreichen. Öffne EVE und melde dich mit demselben Charakter an, mit dem du bei Nexum angemeldet bist, und versuche es erneut.",
-      "inviteMailScope": "Deine EVE-Sitzung stammt aus der Zeit vor der Berechtigung zum Öffnen von Fenstern. Melde dich bei Nexum ab und wieder an und versuche es erneut."
+      "inviteMailScope": "Zum Öffnen einer EVE-Mail braucht es eine weitere Berechtigung, die Nexum nur bei Admins anfragt. Erlaube sie und sende die Einladung dann erneut.",
+      "inviteMailAllow": "Einladungs-Mail erlauben",
+      "noOrgReadersCorp": "Niemand in deiner Corp hat Nexum erlaubt, Corp- und Allianz-Standings zu lesen. Die Kontaktliste deiner Corp kann daher nicht aktualisiert werden, und standingbasierter Zugang lässt niemanden Neues herein. Jedes Mitglied kann es über den Schlüssel-Button neben seinem Charakter erlauben.",
+      "noOrgReadersAlliance": "Niemand in deiner Allianz hat Nexum erlaubt, Corp- und Allianz-Standings zu lesen. Die Kontaktliste deiner Allianz kann daher nicht aktualisiert werden, und standingbasierter Zugang lässt niemanden Neues herein. Jedes Mitglied kann es über den Schlüssel-Button neben seinem Charakter erlauben."
     },
     "loading": "Lädt…",
     "exportCsv": "Als CSV exportieren",
@@ -215,7 +247,8 @@
       "tabs": {
         "users": "Benutzer",
         "systems": "Systeme",
-        "ghostSites": "Ghost-Sites"
+        "ghostSites": "Ghost-Sites",
+        "usage": "Nutzung"
       },
       "filter": "Filter",
       "window": "Zeitraum",
@@ -225,11 +258,16 @@
         "24h": "Letzte 24 Stunden",
         "week": "Letzte Woche",
         "month": "Letzter Monat",
+        "quarter": "Letztes Quartal",
         "year": "Letztes Jahr"
       },
       "userFilters": {
         "all": "Alle Benutzer",
-        "logins": "Logins",
+        "active": "Aktiv",
+        "inactive": "Inaktiv",
+        "new": "Neue Benutzer",
+        "systemsAdded": "Systeme hinzugefügt",
+        "systemsDeleted": "Systeme gelöscht",
         "signatures": "Signaturen",
         "structures": "Strukturen"
       },
@@ -248,6 +286,10 @@
         "totalUsers": "Benutzer gesamt",
         "uniqueCorps": "Verschiedene Corps",
         "uniqueAlliances": "Verschiedene Allianzen",
+        "activeInWindow": "Aktiv",
+        "sigsInWindow": "Gescannte Signaturen",
+        "addedInWindow": "Hinzugefügte Systeme",
+        "deletedInWindow": "Gelöschte Systeme",
         "colCharacter": "Charakter",
         "colCorp": "Corp",
         "colAlliance": "Allianz",
@@ -270,6 +312,7 @@
           "hour24": "Signaturen pro Stunde (letzte 24 Stunden)",
           "dayWeek": "Signaturen pro Tag (letzte Woche)",
           "dayMonth": "Signaturen pro Tag (letzter Monat)",
+          "weekQuarter": "Signaturen pro Woche (letztes Quartal)",
           "monthYear": "Signaturen pro Monat (letztes Jahr)",
           "monthAll": "Signaturen pro Monat (gesamte Zeit)"
         },
@@ -317,6 +360,10 @@
       "broadcastK162Hint": "Wenn aktiv, wird eine als K162 identifizierte Signatur an Discord gemeldet, sobald ihr Ziel bekannt ist. Standardmäßig aus.",
       "broadcastExits": "K-Space-Ausgänge melden",
       "broadcastExitsHint": "Wenn aktiv, meldet eine Verbindung, die einen K-Space-Ausgang mit mindestens der unten gewählten Sicherheit aufdeckt, eine Routen-Übersicht — Ausgang, Weg dorthin und nächstes Handelszentrum. Standardmäßig aus; die Verbindung selbst wird ohnehin gemeldet.",
+      "broadcastEol": "End-of-Life-Löcher melden",
+      "broadcastEolHint": "Wenn aktiv, wird es im Verbindungs-Webhook gepostet, sobald ein Pilot ein Wurmloch als End of Life markiert (unter 4 Stunden oder unter 1 Stunde). Standardmäßig aus.",
+      "broadcastThera": "Thera- und Turnur-Löcher melden",
+      "broadcastTheraHint": "Wenn aktiv, wird ein neues Loch nach Thera oder Turnur als Thera/Turnur-Meldung im Verbindungs-Webhook gepostet, auch wenn die Wurmloch-Filter oben es ausschließen würden. Standardmäßig aus.",
       "webhooks": "Webhooks",
       "webhooksHint": "Wohin Benachrichtigungen gepostet werden. Füge für jeden Kanal eine Discord-Webhook-URL ein; leer lassen, um diesen Typ zu deaktivieren.",
       "connectionsWebhook": "Verbindungen (K162 + neue Verbindungen)",
@@ -337,7 +384,13 @@
       "colMap": "Karte",
       "colExclude": "Ausschließen",
       "killWebhook": "Kill-Webhook",
-      "killMinIsk": "Mindest-ISK"
+      "killMinIsk": "Mindest-ISK",
+      "specialWebhook": "Webhook für besondere Kills",
+      "specialWebhookHint": "Kills, die einen Ping wert sind, unabhängig vom Wert gepostet – z. B. in einen Kanal mit Benachrichtigungen. Wähle, was zählt:",
+      "specialCapital": "Capitals",
+      "specialBillion": "1 Mrd.+ ISK",
+      "specialDictor": "Dictor / HIC",
+      "specialSmartbomb": "Smartbomb"
     },
     "roles": {
       "button": "Rollen?",
@@ -394,6 +447,27 @@
       "saved": "Gespeichert",
       "loadFailed": "Standards konnten nicht geladen werden.",
       "saveFailed": "Standards konnten nicht gespeichert werden."
+    },
+    "backgrounds": {
+      "title": "Kartenhintergründe",
+      "noOrg": "Kartenhintergründe gibt es für Corporation- und Allianz-Installationen.",
+      "loadFailed": "Die Hintergründe konnten nicht geladen werden.",
+      "saveFailed": "Die Änderung konnte nicht gespeichert werden.",
+      "tooBig": "Das Bild ist zu groß (höchstens 20 MB).",
+      "unreadable": "Das Bild konnte nicht verwendet werden. Versuche PNG, JPEG oder WebP.",
+      "hintCorp": "Bis zu {{max}} Bilder, die Mitglieder deiner Corporation hinter der Karte anzeigen können. Mitglieder sehen den Standard, sofern sie in ihren Einstellungen kein anderes oder keines wählen.",
+      "hintAlliance": "Bis zu {{max}} Bilder, die Mitglieder deiner Allianz hinter der Karte anzeigen können. Mitglieder sehen den Standard, sofern sie in ihren Einstellungen kein anderes oder keines wählen.",
+      "hintMembers": "Bilder werden vor dem Hochladen verkleinert. Ein eigenes Bild eines Piloten auf seinem Gerät hat Vorrang.",
+      "namePlaceholder": "Name (optional)",
+      "name": "Name",
+      "makeDefault": "Als Standard",
+      "unsetDefault": "Kein Standard",
+      "remove": "Entfernen",
+      "default": "Standard",
+      "noDefault": "Kein Standard: Mitglieder sehen kein Bild, außer sie wählen eines.",
+      "add": "Bild hinzufügen…",
+      "working": "Wird bearbeitet…",
+      "count": "{{n}} von {{max}}"
     }
   },
   "anomType": {
@@ -474,6 +548,140 @@
     "revokeFailed": "Schlüssel konnte nicht widerrufen werden. Bitte erneut versuchen.",
     "disabled": "API-Schlüssel deaktiviert"
   },
+  "audit": {
+    "title": "Änderungsprotokoll",
+    "titleFor": "Änderungsprotokoll — {{name}}",
+    "hint": "Änderungen der letzten {{days}} Tage. Verschieben von Systemen und automatische Bereinigung werden nicht erfasst.",
+    "sidebarHint": "Wer auf dieser Karte was hinzugefügt, entfernt oder geändert hat.",
+    "open": "Änderungsprotokoll öffnen",
+    "filter": "Anzeigen",
+    "empty": "Noch nichts erfasst.",
+    "loading": "Wird geladen…",
+    "loadMore": "Ältere laden",
+    "unknownPilot": "Unbekannter Pilot",
+    "viaApi": "API",
+    "on": "an",
+    "off": "aus",
+    "cleared": "gelöscht",
+    "kind": {
+      "all": "Alle Änderungen",
+      "system": "Systeme",
+      "connection": "Verbindungen",
+      "signature": "Signaturen",
+      "anomaly": "Anomalien",
+      "structure": "Strukturen",
+      "chain": "Ketten",
+      "map": "Karteneinstellungen",
+      "share": "Teilen"
+    },
+    "action": {
+      "system": {
+        "add": "hat {{subject}} hinzugefügt",
+        "update": "hat {{subject}} geändert",
+        "remove": "hat {{subject}} entfernt",
+        "restore": "hat {{subject}} wiederhergestellt"
+      },
+      "connection": {
+        "add": "hat {{subject}} verbunden",
+        "update": "hat {{subject}} geändert",
+        "remove": "hat {{subject}} getrennt",
+        "restore": "hat {{subject}} wieder verbunden"
+      },
+      "signature": {
+        "add": "hat Signatur {{subject}} hinzugefügt",
+        "update": "hat Signatur {{subject}} geändert",
+        "remove": "hat Signatur {{subject}} entfernt"
+      },
+      "anomaly": {
+        "add": "hat Anomalie {{subject}} hinzugefügt",
+        "update": "hat Anomalie {{subject}} geändert",
+        "remove": "hat Anomalie {{subject}} entfernt"
+      },
+      "structure": {
+        "add": "hat Struktur {{subject}} hinzugefügt",
+        "update": "hat Struktur {{subject}} geändert",
+        "remove": "hat Struktur {{subject}} entfernt"
+      },
+      "chain": {
+        "add": "hat Kette {{subject}} gespeichert",
+        "update": "hat Kette {{subject}} geändert",
+        "remove": "hat Kette {{subject}} entfernt"
+      },
+      "map": {
+        "update": "hat die Karteneinstellungen geändert",
+        "merge": "hat {{subject}} zusammengeführt",
+        "scoutCleanup": "hat {{subject}}-Löcher bereinigt",
+        "paste": "hat Systeme aus {{subject}} eingefügt"
+      },
+      "share": {
+        "add": "hat die Karte mit {{subject}} geteilt",
+        "remove": "teilt nicht mehr mit {{subject}}",
+        "link": {
+          "create": "hat einen Übertragungslink erstellt",
+          "update": "hat den Übertragungslink geändert",
+          "revoke": "hat den Übertragungslink widerrufen"
+        }
+      }
+    },
+    "field": {
+      "name": "Name",
+      "alias": "Alias",
+      "notes": "Notizen",
+      "status": "Status",
+      "isHome": "Heimat",
+      "locked": "Gesperrt",
+      "intel": "Intel",
+      "tag": "Markierung",
+      "labels": "Labels",
+      "customLabels": "Eigene Labels",
+      "connectionType": "Sprungart",
+      "massStatus": "Masse",
+      "timeStatus": "Lebensdauer",
+      "size": "Größe",
+      "type": "Wurmlochtyp",
+      "massUsed": "Genutzte Masse",
+      "eolAt": "EOL-Zeit",
+      "lifetimeExpiresAt": "Ablauf",
+      "broken": "Unterbrochen",
+      "flagIcon": "Flaggen-Symbol",
+      "flagNote": "Flaggen-Notiz",
+      "flagBlink": "Flagge blinkt",
+      "flagColor": "Flaggenfarbe",
+      "sourceSignatureId": "Quellsignatur",
+      "targetSignatureId": "Zielsignatur",
+      "sigId": "Signatur-ID",
+      "sigType": "Gruppe",
+      "whType": "Wurmlochtyp",
+      "whLeadsTo": "Führt nach",
+      "ghostType": "Geisterstätte",
+      "anomId": "Anomalie-ID",
+      "anomType": "Typ",
+      "structureType": "Strukturtyp",
+      "ownerCorp": "Besitzer",
+      "eveId": "EVE-ID",
+      "systemIds": "Systeme",
+      "connectionIds": "Verbindungen",
+      "allowAsMergeSource": "Zusammenführungsquelle",
+      "allowAsMergeDestination": "Zusammenführungsziel",
+      "lazyRemoveWormholes": "Verzögertes Entfernen von Wurmlöchern",
+      "collapseGraceHours": "Kollaps-Toleranz (Stunden)",
+      "bookmarkFormat": "Lesezeichenformat",
+      "siteBookmarkFormat": "Lesezeichenformat für Stätten",
+      "skipKspace": "K-Space überspringen",
+      "crossMapSync": "Kartenübergreifende Synchronisierung",
+      "expiryHours": "Ablauf (Stunden)",
+      "includeSigs": "Signaturen",
+      "includeBridges": "Brücken",
+      "includeNotes": "Notizen",
+      "includeStructures": "Strukturen",
+      "kind": "Geteilt mit",
+      "canWrite": "Darf bearbeiten",
+      "systems": "Systeme",
+      "connections": "Verbindungen",
+      "signatures": "Signaturen",
+      "structures": "Strukturen"
+    }
+  },
   "chainExits": {
     "title": "Chain-Ausgänge",
     "noExits": "Keine K-Space-Ausgänge in dieser Kette.",
@@ -516,7 +724,7 @@
     "title": "Klone",
     "medical": "Medizinischer Klon",
     "jumpClone": "Sprungklon",
-    "none": "Keine Klone gefunden. Bleibt das leer, melde dich ab und wieder an, um die Klon-Berechtigung zu erteilen.",
+    "none": "Keine Klone gefunden.",
     "unknownLocation": "Ort nicht verfügbar",
     "implants": "{{count}} Implantat",
     "implants_other": "{{count}} Implantate",
@@ -532,7 +740,52 @@
     "onList": "auf Liste",
     "noMatch": "Keine Systeme passen zu \"{{query}}\"",
     "allMaps": "Über alle meine Karten routen",
-    "allMapsHint": "Entfernungen dürfen die Wurmlochketten jeder für dich sichtbaren Karte nutzen, nicht nur der geöffneten. Schalte dies aus, um nur über die Karte auf dem Bildschirm zu routen."
+    "allMapsHint": "Entfernungen dürfen die Wurmlochketten jeder für dich sichtbaren Karte nutzen, nicht nur der geöffneten. Schalte dies aus, um nur über die Karte auf dem Bildschirm zu routen.",
+    "suggest": {
+      "failed": "Vorschläge konnten nicht geladen werden. Versuch es gleich noch einmal.",
+      "loading": "Suche die nächsten Systeme...",
+      "quietHint": "Keine Spieler-Kills in der letzten Stunde.",
+      "concordHint": "Verkaufe hier DED-Sicherheitsmarken, um deinen Sicherheitsstatus zu erhöhen.",
+      "sections": {
+        "hub": "Handelszentren",
+        "hub2": "Weitere Handelszentren",
+        "blueloot": "Blue-Loot-Käufer",
+        "a0": "A0-Systeme",
+        "highsec": "Hochsicherheit",
+        "lowsec": "Niedrigsicherheit",
+        "nullsec": "Nullsicherheit",
+        "station": "NPC-Stationen",
+        "service": "Stationen mit",
+        "concord": "CONCORD-LP-Shop",
+        "clone": "Deine Sprungklone",
+        "thera": "Thera-Eingänge",
+        "turnur": "Turnur-Eingänge",
+        "incursion": "Incursions",
+        "structure": "Strukturen deiner Corp",
+        "quiet": "Ruhige Systeme",
+        "region": "Nächste Regionen"
+      },
+      "services": {
+        "cloning": "Klonbank (Sprungklone)",
+        "repair": "Reparatur",
+        "fitting": "Ausrüstung",
+        "market": "Markt",
+        "reprocessing": "Wiederaufbereitung",
+        "insurance": "Versicherung"
+      },
+      "none": {
+        "clone": "Du hast keine Sprungklone.",
+        "clonesOff": "Dein Charakter hat seine Klone nicht für nexum freigegeben.",
+        "blueloot": "Die Liste der Blue-Loot-Käufer ist noch nicht fertig. Sie füllt sich innerhalb weniger Stunden nach einem Update.",
+        "scout": "Von hier erreicht man keine offene Verbindung.",
+        "structure": "nexum kennt keine Strukturen deiner Corp.",
+        "incursion": "Von hier ist keine Incursion erreichbar.",
+        "generic": "Von hier ist nichts erreichbar."
+      }
+    },
+    "inWormhole": "Du bist in einem Wurmloch, dort gibt es keine Stargates. Aktiviere „Wurmlochkette einbeziehen“ in den Routen-Einstellungen, um Sprünge über deine kartierte Kette zu zählen, oder klicke auf der Karte mit rechts auf einen Ausgang und wähle „Route von hier“.",
+    "notOnMap": "Dein System ist nicht auf der geöffneten Karte. Öffne die Karte mit deiner Kette oder aktiviere „Über alle meine Karten routen“.",
+    "holeNotMapped": "Dein System ist auf keiner Karte, die du sehen kannst, daher ist von dort nichts erreichbar. Kartiere deine Kette oder klicke mit rechts auf einen Ausgang und wähle „Route von hier“."
   },
   "commandPalette": {
     "placeholder": "Systeme und Karten suchen…",
@@ -619,8 +872,10 @@
     "collapseConfirmStrand": " Dein Roller wäre auf der Fern-Seite gestrandet.",
     "collapseConfirmHome": " Dein Roller endet auf der Heimat-Seite.",
     "rollIt": "Durchrollen",
-    "removeConnection": "Verbindung entfernen",
+    "removeConnection": "Nur Verbindung entfernen",
+    "removeConnectionAndSigs": "Verbindung und Signaturen entfernen",
     "brokenNotice": "Verbindung unterbrochen — die stützende Wurmloch-Sig wurde gelöscht. Bleibt auf der Karte, ist aber vom Routing in Quarantäne.",
+    "brokenNoticeRolled": "Verbindung kollabiert — der Rolling-Rechner hat genug Masse erfasst, um sie zu schließen. Bleibt auf der Karte, ist aber vom Routing in Quarantäne. Mach den letzten Durchgang rückgängig, falls das ein Versehen war.",
     "flagLabel": "Markierung",
     "flagAdd": "Markierung hinzufügen",
     "flagNotePlaceholder": "z. B. NICHT ROLLEN – Flotte im Anflug",
@@ -630,7 +885,10 @@
     "restore": "Wiederherstellen",
     "restoreTitle": "Die Unterbrochen-Markierung entfernen und dies wieder als aktive Verbindung behandeln",
     "gateNote": "Reguläres Stargate — keine Wurmloch-Daten.",
-    "jumpgateNote": "Ansiblex-Sprungbrücke — keine Wurmloch-Daten."
+    "gateProtected": "Stargate-Verbindungen existieren im Spiel und können nicht entfernt oder geändert werden.",
+    "jumpgateNote": "Ansiblex-Sprungbrücke — keine Wurmloch-Daten.",
+    "massUsedLabel": "Verbraucht",
+    "massUsedTitle": "Masse, die schon durchgegangen ist, in Millionen kg. Trag sie ein, wenn du sie kennst (etwa aus dem Sprungprotokoll); der Rechner rechnet von dort weiter."
   },
   "contentFilter": {
     "hint": "Systeme nach gescanntem Inhalt hervorheben. Wähle Signatur- oder Anomalie-Typen oder suche einen Site-Namen; passende Systeme bleiben hell, der Rest wird ausgeblendet.",
@@ -641,7 +899,9 @@
     "matchCount_other": "{{count}} Systeme passen",
     "clear": "Filter löschen",
     "holes": "Wurmlöcher",
-    "undivedWh": "Unerforscht"
+    "undivedWh": "Unerforscht",
+    "wormholeTip": "Systeme mit irgendeiner Wurmloch-Signatur, gescannt oder nicht, durchflogen oder nicht",
+    "undivedWhTip": "Systeme mit einem Loch, durch das noch niemand gesprungen ist"
   },
   "copyMap": {
     "title": "Karte kopieren",
@@ -723,6 +983,8 @@
     "clearIntel": "Intel löschen",
     "lockSystem": "System sperren",
     "unlockSystem": "System entsperren",
+    "keepSystem": "System behalten",
+    "unkeepSystem": "System nicht mehr behalten",
     "removeSystem": "System entfernen",
     "connectTo": "Mit System verbinden …",
     "connectToHint": "Klicke das System an, mit dem {{system}} verbunden werden soll — Esc bricht ab",
@@ -742,9 +1004,12 @@
     "optimizeConnections": "Verbindungen optimieren",
     "spreadNodes": "Knoten verteilen",
     "removeOrphans": "Verwaiste Systeme entfernen ({{count}})",
-    "removeOrphansConfirm": "{{count}} verwaiste(s) System(e) entfernen? Diese haben keine gültige Verbindung (keine oder nur unterbrochene). Heimat- und gesperrte Systeme bleiben erhalten. Dies kann rückgängig gemacht werden.",
+    "removeOrphansConfirm": "{{count}} verwaiste(s) System(e) entfernen? Diese haben keine gültige Verbindung (keine oder nur unterbrochene) oder sind durch eine unterbrochene Verbindung von der Heimat abgeschnitten. Heimat-, gesperrte und behaltene Systeme sowie Systeme, die deine Watchlist nennt, bleiben unberührt. Dies kann rückgängig gemacht werden.",
+    "keyDeleteConfirmOne": "{{name}} löschen? Dies kann rückgängig gemacht werden.",
+    "keyDeleteConfirmMany": "{{count}} Systeme löschen? Dies kann rückgängig gemacht werden.",
     "removeStranded": "Von Heimat getrennte Systeme entfernen ({{count}})",
-    "removeStrandedConfirm": "{{count}} System(e) ohne Weg zurück nach {{home}} entfernen? Heimat- und gesperrte Systeme bleiben erhalten. Dies ist eine Massenlöschung — das Rückgängigmachen stellt sie einzeln wieder her, und nur die letzten 50 Löschungen werden vorgehalten.",
+    "removeStrandedNoHome": "Von Heimat getrennte Systeme entfernen (zuerst Heimat festlegen)",
+    "removeStrandedConfirm": "{{count}} System(e) ohne Weg zurück nach {{home}} entfernen? Heimat-, gesperrte und behaltene Systeme sowie Systeme, die deine Watchlist nennt, bleiben unberührt. Dies ist eine Massenlöschung — das Rückgängigmachen stellt sie einzeln wieder her, und nur die letzten 50 Löschungen werden vorgehalten.",
     "labels": "Labels",
     "customLabel": "Eigenes Label",
     "clearLabels": "Löschen",
@@ -754,7 +1019,22 @@
     "jumpRangeFrom": "Sprungreichweite von hier",
     "jumpCyno": "Cyno-Sprung",
     "jumpRangeClear": "Sprungreichweite löschen",
-    "copyName": "Systemnamen kopieren"
+    "copyName": "Systemnamen kopieren",
+    "copySystems": "Systeme kopieren ({{count}})",
+    "copiedSystems": "Systeme kopiert: {{count}}. Füge sie mit Strg+V in eine andere Karte ein.",
+    "copySystemsFailed": "Die Systeme konnten nicht kopiert werden.",
+    "pasteSystems": "Systeme einfügen",
+    "pastedSystems": "Eingefügt. Neue Systeme: {{systems}}, Verbindungen: {{connections}}, Signaturen: {{signatures}}.",
+    "pastedNothing": "Nichts hinzuzufügen: Diese Karte hat bereits alles, was du eingefügt hast.",
+    "pasteSystemsFailed": "Die Systeme konnten nicht eingefügt werden.",
+    "pasteSystemsNoRights": "Deine Rolle darf dieser Karte keine Systeme hinzufügen.",
+    "pasteUseKeys": "Dein Browser lässt nexum die Zwischenablage nicht lesen. Drücke stattdessen Strg+V (Cmd+V auf dem Mac) auf der Karte.",
+    "pasteNoSystems": "Keine kopierten Systeme in der Zwischenablage. Rechtsklicke zuerst auf Systeme und wähle Systeme kopieren.",
+    "exportSystems": "Systeme exportieren ({{count}})…",
+    "importSystems": "Systeme importieren…",
+    "routeFromHere": "Route von hier",
+    "stopRouteFromHere": "Nicht mehr von hier routen",
+    "routeToHere": "Route hierher"
   },
   "customIntel": {
     "title": "Eigene Intel",
@@ -774,6 +1054,65 @@
     "signInMore": "Melde dich an, um Kills, Signaturen, Strukturen, Aktivität, Souveränität und mehr zu sehen.",
     "addSystemHere": "System hier hinzufügen",
     "addSystemLimit": "System hinzufügen (Limit {{max}} erreicht)"
+  },
+  "dscan": {
+    "title": "D-Scan-Analyse",
+    "landingLink": "D-Scan-Analyse",
+    "intro": "Füge einen Richtungsscan oder eine Pilotenliste aus dem Local ein. Du bekommst eine Aufschlüsselung und einen Link, den 24 Stunden lang jeder öffnen kann.",
+    "placeholder": "D-Scan oder Local hier einfügen",
+    "analyse": "Analysieren",
+    "analysing": "Wird analysiert...",
+    "attachTo": "An {{system}} anhängen",
+    "newScan": "Neuer Scan",
+    "loading": "Scan wird geladen...",
+    "backToMap": "Zurück zur Karte",
+    "home": "Startseite",
+    "shareLink": "Link zu diesem Scan",
+    "copyLink": "Link kopieren",
+    "linkCopied": "Link kopiert",
+    "copyFailed": "Link konnte nicht kopiert werden",
+    "openInNewTab": "In neuem Tab öffnen",
+    "kindDscan": "Richtungsscan",
+    "kindLocal": "Local",
+    "scanned": "Gescannt {{ago}}",
+    "filterLabel": "Anzeigen",
+    "filterAll": "Alle",
+    "filterOnGrid": "Auf dem Grid",
+    "filterOffGrid": "Außerhalb des Grids",
+    "onGridHint": "Auf dem Grid heißt innerhalb von {{km}} km.",
+    "hullMass": "Rumpfmasse",
+    "noMassData": "Ohne Massedaten: {{n}}",
+    "total": "Gesamt",
+    "nothingInRange": "Nichts in diesem Bereich.",
+    "unknownGroup": "Unbekannt",
+    "pilots": "Piloten",
+    "alliances": "Allianzen",
+    "corps": "Corporations",
+    "notFound": "Nicht gefunden",
+    "notFoundHint": "Nicht gefundene Namen",
+    "noAlliance": "Keine Allianz",
+    "systemSection": "D-Scans",
+    "systemNone": "Keine Scans in den letzten 24 Stunden.",
+    "summaryDscan": "Schiffe: {{ships}} / Objekte: {{total}}",
+    "summaryLocal": "Local: {{n}} Piloten",
+    "sections": {
+      "ships": "Schiffe",
+      "structures": "Strukturen",
+      "deployables": "Deployables",
+      "drones": "Drohnen und Jäger",
+      "other": "Sonstiges"
+    },
+    "errors": {
+      "empty": "Nichts zu analysieren. Füge zuerst einen D-Scan oder eine Local-Liste ein.",
+      "unrecognised": "Das sieht weder nach einem D-Scan noch nach einer Local-Liste aus.",
+      "tooMany": "Der eingefügte Text ist zu lang.",
+      "lookupFailed": "Die Piloten konnten gerade nicht nachgeschlagen werden. Versuch es in einer Minute erneut.",
+      "rateLimited": "Zu viele Scans. Warte kurz und versuch es erneut.",
+      "failed": "Der eingefügte Text konnte nicht analysiert werden.",
+      "notFound": "Diesen Scan gibt es nicht.",
+      "expired": "Dieser Scan ist abgelaufen. Scans werden 24 Stunden aufbewahrt.",
+      "loadFailed": "Der Scan konnte nicht geladen werden."
+    }
   },
   "duration": {
     "seconds": "{{value}}s",
@@ -918,7 +1257,39 @@
     "noKillsOnRecord": "Keine Kills verzeichnet.",
     "noKillsNpc": "Keine Kills in den letzten 24h — {{count}} NPC-only ausgeblendet.",
     "showThem": "Anzeigen",
-    "loadMore": "Mehr laden ({{count}} verbleibend)"
+    "loadMore": "Mehr laden ({{count}} verbleibend)",
+    "scopeLabel": "Kills anzeigen für",
+    "scopeSystem": "Dieses System",
+    "scopeMap": "Ganze Karte",
+    "windowLabel": "Zeitraum",
+    "window": {
+      "1h": "1 Std.",
+      "24h": "24 Std.",
+      "7d": "7 T."
+    },
+    "showingOf": "{{shown}} von {{total}} Kills",
+    "tags": {
+      "gate": "Gate",
+      "hic": "HIC",
+      "dic": "Dictor",
+      "sb": "SB",
+      "npc": "NPC",
+      "solo": "Solo",
+      "ganked": "Gegankt",
+      "awox": "Awox",
+      "padding": "Padding"
+    },
+    "tagTips": {
+      "gate": "Am Stargate getötet",
+      "hic": "Ein Heavy Interdictor war auf der Killmail",
+      "dic": "Ein Interdictor war auf der Killmail",
+      "sb": "Durch eine Smartbomb getötet",
+      "npc": "Nur NPCs auf der Killmail",
+      "solo": "Ein Angreifer",
+      "ganked": "Durch einen Gank getötet: CONCORD war auf der Killmail",
+      "awox": "Von der eigenen Corp oder Allianz getötet",
+      "padding": "zKillboard markiert dies als Padding: ein wertloser Kill, um die Statistik aufzublähen"
+    }
   },
   "labelsDialog": {
     "title": "Eigene Labels",
@@ -935,9 +1306,8 @@
     "tagline": "Wurmloch-Kettenkartierung für EVE Online",
     "demoNote": "◈ Interaktive Demo — eine vereinfachte Vorschau. Melde dich an, um Signaturen, Kill-Feeds, Verbindungsverfolgung, Aktivitätsverlauf und mehr zu nutzen.",
     "cta": {
-      "continueAs": "Weiter als",
+      "logBackIn": "Erneut anmelden",
       "sessionExpired": "Sitzung abgelaufen — klicke auf dein Porträt, um dich erneut über EVE SSO anzumelden.",
-      "switchChar": "Mit einem anderen Charakter anmelden",
       "secureLogin": "Sichere EVE-SSO-Anmeldung — keine Passwörter gespeichert. Nur Charakteridentität.",
       "loginAlt": "Mit EVE Online anmelden",
       "joinDiscord": "Tritt dem Nexum-Discord bei"
@@ -960,12 +1330,13 @@
       "about": "Über Nexum",
       "aboutMe": "Über mich",
       "techStack": "Tech-Stack",
-      "faqs": "FAQ"
+      "faqs": "FAQ",
+      "desktop": "Nur in der Desktop-App"
     },
     "features": {
       "interactiveMap": {
         "title": "Interaktive Karte",
-        "desc": "Ziehe Systeme, zeichne Verbindungen, lege Wurmloch-Klasse / -Typ / -Status pro Verbindung fest. Raster-Einrasten und eine optionale Minikarte."
+        "desc": "Systeme ziehen, Verbindungen zeichnen, Wurmlochklasse / -typ / -status pro Verbindung festlegen. Am Raster einrasten und eine optionale Minikarte."
       },
       "seedRegion": {
         "title": "Karte aus einer Region erzeugen",
@@ -984,8 +1355,8 @@
         "desc": "Durchsuchbares Popover, um einer Verbindung den genauen Wurmlochtyp zuzuweisen. Die Static-Schnellinfo beim Überfahren zeigt Zielklasse, Masse und Lebensdauer."
       },
       "multiSelect": {
-        "title": "Mehrfachauswahl-Massenaktionen",
-        "desc": "Mit Shift-Klick mehrere Systeme oder Signaturen auswählen und dann in einer Aktion den Typ zuweisen, löschen oder umbenennen."
+        "title": "Massenaktionen per Mehrfachauswahl",
+        "desc": "Mit Umschalt- oder Cmd- / Strg-Klick mehrere Systeme oder Signaturen auswählen und dann in einem Schritt Typ zuweisen, löschen oder umbenennen."
       },
       "pngExport": {
         "title": "PNG-Export",
@@ -1025,7 +1396,7 @@
       },
       "crossMapSync": {
         "title": "Karten-übergreifende Synchronisierung",
-        "desc": "Dasselbe System auf mehreren Karten? Aktiviere die Option, und wenn du es auf einer Karte scannst, werden seine Signaturen und Anomalien auf dasselbe System auf deinen anderen Karten kopiert — persönliche Karten synchronisieren mit deinen anderen persönlichen Karten, Corp-Karten mit denen der Corp. Nicht-destruktiv: Es werden nur fehlende Einträge ergänzt und Lücken gefüllt, niemals bereits eingegebene Daten überschrieben oder etwas gelöscht."
+        "desc": "Dasselbe System auf mehreren Karten? Aktiviere die Option, und wenn du es auf einer Karte scannst, werden seine Signaturen und Anomalien auf dasselbe System auf deinen anderen Karten kopiert. Persönliche Karten synchronisieren mit deinen anderen persönlichen Karten (auch denen deiner Alts), Corp- oder Allianzkarten mit anderen derselben Art, bei denen die Synchronisierung eingeschaltet ist. Es werden nur fehlende Einträge ergänzt und Lücken gefüllt, niemals etwas überschrieben oder gelöscht."
       },
       "realtime": {
         "title": "Echtzeit-Zusammenarbeit",
@@ -1037,15 +1408,15 @@
       },
       "rbac": {
         "title": "Rollenbasierter Zugriff",
-        "desc": "Vier Stufen — readonly, edit, full, admin — steuern Corp-Karten-Aktionen. Persönliche Karten bleiben unabhängig von der Rolle deine."
+        "desc": "Nur lesen, Mitwirkender, Bearbeiten, Voll und Admin, auf Allianz-Installationen zusätzlich Allianz-Admin. Ein Mitwirkender hält Signaturen, Anomalien und Strukturen aktuell und kartiert die Kette, indem er sie fliegt, kann sie aber nicht von Hand umbauen. Persönliche Karten bleiben unabhängig von der Rolle deine."
       },
       "systemPanel": {
         "title": "System-Panel",
-        "desc": "Kacheln pro System für Signaturen, Strukturen, NPC-Stationen, Notizen, Killboard und Aktivitätsdiagramme. Die Kacheln sind per Drag-and-Drop umsortierbar und bleiben pro Benutzer erhalten."
+        "desc": "Karten pro System für Signaturen, Anomalien, Strukturen, NPC-Stationen, Notizen, Killboard, PvP-Aktivität, D-Scans und Aktivitätsdiagramme, mit Links zu Dotlan, zKillboard und anoik.is. Die Karten lassen sich per Drag-and-drop umsortieren, und die Reihenfolge wird pro Benutzer gespeichert."
       },
       "sigMgmt": {
         "title": "Signaturverwaltung",
-        "desc": "Füge direkt aus dem Sondenscanner ein. Verfolgt das Erstellungs- / Aktualisierungsalter pro Signatur, löscht beim erneuten Einfügen fehlende Sigs automatisch und unterstützt Massentyp-Zuweisung für die Mehrfachauswahl."
+        "desc": "Füge direkt aus dem Sondenscanner ein. Zeigt, wer jede Signatur gescannt hat und wie alt sie ist, kann Sigs, die beim erneuten Einfügen fehlen, nach einer Karenzzeit entfernen, und dupliziert nie eine Signatur, wenn zwei Piloten gleichzeitig einfügen. Kopiere aus jeder Zeile einen einfügefertigen Lesezeichennamen, in deinem eigenen Format oder dem der Karte."
       },
       "structImport": {
         "title": "Struktur-Import",
@@ -1057,15 +1428,15 @@
       },
       "activityCharts": {
         "title": "Aktivitätsdiagramme",
-        "desc": "24-Stunden-Rollverlauf von Sprüngen, Schiffs- / Pod-Kills und NPC-Kills pro System, stündlich aus ESI abgefragt. Der Poller speichert Daten für jedes K-Space-System — nicht nur für geöffnete — sodass die Diagramme sich füllen, sobald du ein neues System ansiehst."
+        "desc": "Gleitender 24-Stunden-Verlauf von Sprüngen, Schiffs- / Pod-Kills und NPC-Kills pro System, stündlich von ESI für jedes K-Space-System abgerufen. Zeige sie gestapelt in deiner eigenen Reihenfolge oder kombiniert auf einem gemeinsamen Achsensystem mit genauen Werten beim Überfahren."
       },
       "sovStation": {
         "title": "Souveränitäts- & Stationsdaten",
-        "desc": "Live-Sov-Infos zu Allianz / Corp / Fraktion und NPC-Stationsdienste, mit Wegpunkt- und Ziel-Aktionen im Spiel."
+        "desc": "Live-Souveränität von Allianz / Corp / Fraktion mit dem ADM des Hubs und seinem nächsten Verwundbarkeitsfenster, dazu NPC-Stationsdienste, mit Wegpunkt- und Zielaktionen im Spiel."
       },
       "killboard": {
         "title": "Killboard-Bereich",
-        "desc": "Aktuelle zKillboard-Aktivität pro System, wobei reine NPC-Kills standardmäßig ausgeblendet sind (umschaltbar). Zeilen färben sich rot, wenn ein feindlicher Akteur in der Kette ist oder ein Blauer getötet wird; blau, wenn ein Freundlicher punktet oder ein Feindlicher stirbt. Aktuelle Kills tauchen auch als Hervorhebungen auf der Karte auf."
+        "desc": "Aktuelle Kills aus zKillboard und dem Live-Feed für ein System oder deine ganze Karte, über die letzte Stunde, den letzten Tag oder die letzte Woche. Jeder Kill wird markiert, wenn er an einem Gate passiert ist oder ein HIC, Dictor oder Smartbomb beteiligt war. NPC-Kills sind standardmäßig ausgeblendet. Zeilen färben sich rot, wenn ein Feindlicher beteiligt ist oder ein Blauer stirbt, und blau, wenn ein Freundlicher punktet."
       },
       "effectDigest": {
         "title": "Ketten-Effektübersicht",
@@ -1076,8 +1447,8 @@
         "desc": "Deine EVE-Kontaktliste (persönlich, Corp und Allianz — bei der Anmeldung über ESI abgerufen und auf Anfrage erneut abrufbar) treibt eine kettenweite visuelle Ebene an. Sov-Halter zeigen inline P/C/A-Standing-Pillen; Strukturen, die über ihre EVE-Struktur-ID aufgelöst werden, färben sich nach dem Standing der Besitzer-Corp; Knoten von Sov-Halter-Systemen erhalten einen farbigen Halo, damit feindliches Territorium auf der Karte heraussticht."
       },
       "scout": {
-        "title": "Scout-Verbindungen",
-        "desc": "Öffentliche Eve-Scout-Verbindungen von Thera und Turnur werden in die Seitenleiste eingeblendet, sodass du direkt zu bekannten Löchern springen kannst."
+        "title": "Thera- & Turnur-Verbindungen",
+        "desc": "Die öffentlichen Thera- und Turnur-Verbindungen von Eve-Scout mit beiden Signatur-IDs und der Route über den Hub. Übernimm sie mit einem Klick auf deine Karte (Löcher, die eve-scout nicht mehr listet, werden aufgeräumt) und melde eines als kollabiert, damit die Routenplanung es nicht mehr nutzt."
       },
       "a0": {
         "title": "A0-Sonnenerkennung",
@@ -1101,11 +1472,11 @@
       },
       "discordNotif": {
         "title": "Discord-Benachrichtigungen",
-        "desc": "Schiebe Corp-Ketten-Intel in einen Discord-Kanal, damit Alarme auch ankommen, wenn niemand den Tab beobachtet. Wird serverseitig bei einem eingehenden K162 oder einer neuen Wurmlochverbindung ausgelöst, beschränkt auf Corp-Karten. Admins filtern im Admin-Panel, welche Regionen und Karten benachrichtigen. Best-effort und ratenbegrenzungsbewusst; Massenaktionen wie Regions-Seeding spammen den Kanal nie zu."
+        "desc": "Schicke Ketten-Intel in einen Discord-Kanal, damit Meldungen ankommen, auch wenn niemand auf den Tab schaut: neue Verbindungen und K162s, neue K-Space-Ausgänge mit ihrer Route, Kills in der Kette und besondere Kills, Löcher, die End-of-Life gehen, sowie neue Thera- und Turnur-Löcher. Admins wählen aus, für welche Karten und Regionen gepostet wird."
       },
       "routePlanner": {
         "title": "Routenplaner",
-        "desc": "Serverseitige BFS über Stargates plus deine Live-Kette, sodass eine Route durch einen Wurmlochsprung ein einziger Klick ist."
+        "desc": "Wähle zwei beliebige Systeme und erhalte eine Route über Stargates, deine Wurmlochketten, Thera, Turnur und Ansiblex-Brücken. Finde Systeme über den Alias, den du ihnen gegeben hast, und speichere die Routen, die du oft fliegst."
       },
       "locationTracking": {
         "title": "Standortverfolgung",
@@ -1129,7 +1500,7 @@
       },
       "killHighlights": {
         "title": "Hervorhebung aktueller Kills",
-        "desc": "Systeme mit Kills in der letzten Stunde erhalten einen farbigen Halo, sodass du frische Aktivität auf einen Blick über die ganze Kette siehst."
+        "desc": "Systeme mit Kills bekommen auf der Karte ein Schwert mit ihrer 24-Stunden-Killzahl, hell, wenn in dieser Stunde gekämpft wurde, und einen farbigen Schein für frische Aktivität in der ganzen Kette."
       },
       "userStats": {
         "title": "Benutzerstatistik-Fenster",
@@ -1144,8 +1515,8 @@
         "desc": "Die Landingpage bindet eine nicht editierbare Demo-Karte ein, damit Besucher sehen können, was das Tool kann, bevor sie sich anmelden."
       },
       "sidebar": {
-        "title": "Einklappbare Seitenleiste",
-        "desc": "Kartenoptionen, Verbindungen, Näherungswarnungen, Veraltete Systeme abblenden und Tastenkürzel lassen sich jeweils unabhängig auf- oder zuklappen. Der Zustand pro Abschnitt bleibt pro Browser über localStorage erhalten."
+        "title": "Wähle deine Panels",
+        "desc": "Jeder Abschnitt der Seitenleiste und jedes System-Panel lässt sich einklappen, umsortieren oder ganz ausschalten. Deine Auswahl wird in deinem Konto gespeichert und folgt dir auf einen anderen Rechner."
       },
       "colorVision": {
         "title": "Farbenblind-Modi",
@@ -1169,7 +1540,91 @@
       },
       "jumpPlanner": {
         "title": "Sprungplaner",
-        "desc": "Plane eine mehrstufige Capital-Sprungroute zwischen zwei beliebigen Low-/Null-Systemen. Wähle eine Schiffsklasse und deine Skills, entscheide dich für wenigste Sprünge oder wenigsten Treibstoff und sieh die Route mit Lichtjahren pro Sprung und einer Isotopen-Schätzung. Speichere und lade deine Routen."
+        "desc": "Plane eine mehrstufige Capital-Sprungroute zwischen zwei beliebigen Low-/Null-Systemen. Wähle eine Schiffsklasse und deine Skills, entscheide dich für wenigste Sprünge oder wenigsten Treibstoff und sieh die Route mit Lichtjahren pro Sprung, einer Isotopen-Schätzung, Sprungmüdigkeit und dem Reaktivierungs-Timer. Meide Systeme, füge Wegpunkte hinzu, nutze regionale Gates und speichere deine Routen."
+      },
+      "addConnect": {
+        "title": "Hinzufügen und verbinden in einem Schritt",
+        "desc": "Rechtsklicke auf ein System, um in einem Zug ein verbundenes System hinzuzufügen, oder wähle Mit System verbinden und klicke auf das andere Ende. Beim Hinzufügen wird dir zuerst das System angeboten, in dem du gerade bist, und ein Unbekannt-Platzhalter markiert ein Loch, das du noch nicht identifiziert hast."
+      },
+      "mapGlance": {
+        "title": "Die Karte auf einen Blick",
+        "desc": "Verbindungen zeigen ihren Zustand direkt an der Linie: Frigatten-Löcher sind gestrichelt, reduzierte und kritische Löcher haben einen farbigen Kern, und die Schiffsgröße steht neben dem Typ. Jedes System zeigt, wie viel davon gescannt ist, Statics erscheinen auch im Kompaktmodus, und beim Überfahren eines K-Space-Systems siehst du, wie viele Gate-Sprünge es von dir entfernt ist."
+      },
+      "regionBorders": {
+        "title": "Regionsgrenzen",
+        "desc": "Systeme mit einem Stargate in eine andere Region bekommen ein kleines Etikett mit deren Namen, sodass du siehst, wo du über eine Kette nach Providence oder Curse wechseln kannst, ohne das Nachbarsystem hinzuzufügen. Standardmäßig aus; schalte es in den Systemoptionen ein."
+      },
+      "layoutTools": {
+        "title": "Layout-Werkzeuge",
+        "desc": "Layout aufräumen ordnet Systeme in der Form ihrer echten Regionen an. Entwirren zieht verbundene Systeme in ordentliche Reihen und Spalten zusammen. Tore neu einstufen macht aus Wurmlochlinien, die eigentlich Stargates sind, Gate-Verbindungen. Gesperrte Systeme bleiben, wo du sie hingestellt hast."
+      },
+      "flagPresets": {
+        "title": "Flaggen-Vorlagen für Verbindungen",
+        "desc": "Speichere Symbol, Farbe und Namen als Vorlage und wende sie mit einem Klick auf eine Verbindung an. Corps und Allianzen können einen Standardsatz für alle veröffentlichen."
+      },
+      "mapBackup": {
+        "title": "Import und vollständige Backups",
+        "desc": "Übernimm eine Karte aus Pathfinder (Aliase, Intel-Markierungen, Masse und End-of-Life kommen mit) oder aus Tripwire (experimentell, mit Signaturen und Systemnotizen). Exportiere ein vollständiges JSON-Backup mit Signaturen, Anomalien, Strukturen sowie Masse und Lebensdauer jedes Lochs und importiere es wieder als exakte Kopie, die dir gehört."
+      },
+      "jumpConfirm": {
+        "title": "Sprünge tragen das Loch ein",
+        "desc": "Wenn du springst, ermittelt nexum, durch welche Signatur du gegangen bist, und trägt ein, wohin sie führt. Nachgefragt wird nur, wenn mehrere passen könnten. Der aktualisierte Lesezeichenname des Lochs landet in deiner Zwischenablage, bereit zum Einfügen im Spiel. Klonsprünge und Pod-Tode zeichnen keine falschen Verbindungen."
+      },
+      "sharing": {
+        "title": "Karten teilen",
+        "desc": "Teile eine Karte mit anderen Charakteren, deiner Corp oder deiner Allianz, oder erstelle einen schreibgeschützten Link, den jeder ohne Konto öffnen kann, mit Ablaufdatum und Auswahl, was Gäste sehen. Geteilte Karten zeigen, wem sie gehören, und du kannst eine Karte, die du nicht nutzt, verlassen oder ausblenden."
+      },
+      "mapHistory": {
+        "title": "Kartenverlauf",
+        "desc": "Jede Änderung am Aufbau einer Karte wird mit ihrem Urheber festgehalten: Systeme, Verbindungen, Signaturen, Ketten, Einstellungen, Freigaben und Zusammenführungen. 30 Tage lang aufbewahrt und für Eigentümer und Admins der Karte in der Kartenseitenleiste einsehbar."
+      },
+      "dscan": {
+        "title": "D-Scan- und Local-Analyse",
+        "desc": "Füge einen Directional Scan ein und erhalte Schiffe nach Klasse und Rumpf gruppiert, einen On-Grid- / Off-Grid-Filter, Strukturen mit ihrer Entfernung und die Gesamtmasse im Scan. Füge den Local-Chat ein und erhalte Piloten nach Allianz und Corp gruppiert. Jeder Scan bekommt einen Link, den jeder 24 Stunden lang öffnen kann, und einem System zugeordnete Scans erscheinen in dessen Panel. Kein Login nötig."
+      },
+      "pvpForecast": {
+        "title": "PvP-Aktivitätsprognose",
+        "desc": "Für jedes System 24 Balken, die zeigen, wie viel in jeder kommenden Stunde an diesem Wochentag normalerweise los ist, basierend auf den letzten 90 Tagen von zKillboard, mit der aktivsten Stunde benannt und einer Live-Zählung der letzten 24 Stunden. Zeiten erscheinen in deiner eigenen Zeitzone. Funktioniert auch im Wurmlochraum."
+      },
+      "holeState": {
+        "title": "Masse und Lebensdauer beim Scannen",
+        "desc": "Trage Masse (voll, unter 50 %, unter 10 %) und Lebensdauer (bis abgelaufen) eines Lochs direkt in der Signaturliste ein, bevor jemand hindurchgesprungen ist. Setze sie an einem Ende, und das andere Ende sowie die Linie auf der Karte ziehen nach."
+      },
+      "siteDetails": {
+        "title": "Site-Details auf einen Blick",
+        "desc": "Relic- und Data-Zeilen zeigen, ob die Site Kampf-NPCs spawnt, Event-Data-Sites zeigen ein Häkchen für sicheres Warpen, Ghost-Sites sind ein eigener Typ mit ihrer Stufe aus dem Scan, und Drifter-Löcher tragen ihr Ziel selbst ein."
+      },
+      "chainExits": {
+        "title": "Kettenausgänge",
+        "desc": "Eine Liste in der Werkzeugleiste mit jedem K-Space-System, das ein offenes Wurmloch in deiner Kette hat, mit der Route dorthin und zu deinen Lieblingssystemen über den Ausgang, den du nehmen würdest. Lass dich in der App oder in Discord benachrichtigen, wenn ein neuer Ausgang auftaucht: nur High-Sec, Low-Sec und besser oder jeder K-Space."
+      },
+      "closestSystems": {
+        "title": "Nächste Systeme",
+        "desc": "Ein Seitenpanel, das zeigt, wie weit Handelsknoten und deine eigene Systemliste entfernt sind, gezählt über Gates, deine Wurmlochketten, Thera und Turnur. Es kann jede Karte nutzen, die du siehst, oder nur die offene, und jeder Wurmlochsprung nennt die Karte, aus der er stammt."
+      },
+      "clones": {
+        "title": "Klon-Panel",
+        "desc": "Dein Medizinklon und deine Sprungklone mit dem System, in dem jeder sich befindet, ihren Implantaten sowie Schaltflächen für Ziel setzen und Wegpunkt. Benötigt den Klon-Scope."
+      },
+      "pilotsOnline": {
+        "title": "Piloten online",
+        "desc": "Auf Corp- und Allianz-Installationen siehst du, wer aus deiner Organisation in den letzten Minuten aktiv war, was er fliegt und wo. Jeder kann seine eigene Anwesenheit ausblenden."
+      },
+      "announcer": {
+        "title": "Sprachansage",
+        "desc": "Gesprochene Hinweise während du fliegst, von einer Stimme, die auf deinem eigenen Gerät läuft: Low-Sec und Null-Sec in Reichweite, Incursions, aktuelle Kills in der Nähe, sich verbindende Charaktere und neue Ketten, die andere hinzugefügt haben. Experimentell, nur auf Englisch. Aus, bis du sie einschaltest."
+      },
+      "desktopAlerts": {
+        "title": "Desktop- und Tonbenachrichtigungen",
+        "desc": "Desktop-Benachrichtigungen und Töne für Kills in deiner Kette, Löcher, die End-of-Life gehen, neue K-Space-Ausgänge, Treffer der Beobachtungsliste und Bedrohungen in der Nähe, jeweils einzeln einschaltbar und mit einem gemeinsamen Lautstärkeregler. Nur Neues löst eine Meldung aus, nie zweimal dasselbe."
+      },
+      "multiDestination": {
+        "title": "Ziel für alle deine Charaktere",
+        "desc": "Setze ein Ziel oder füge einen Wegpunkt für alle Online-Charaktere deines Kontos auf einmal hinzu. Jeder plant seine eigene Route von dort, wo er gerade ist, und du siehst für jeden Charakter, was passiert ist."
+      },
+      "panelLayout": {
+        "title": "Panel-Layouts",
+        "desc": "Platziere die Panels unter oder neben der Karte, teile sie in bis zu drei größenveränderbare Spalten auf und wähle Komfortabel, Kompakt oder Dicht als Abstand. Blende ungenutzte Panels aus, löse sie als eigene Fenster ab, und dein Layout folgt deinem Konto auf jedes Gerät."
       }
     },
     "corpFeatures": {
@@ -1187,7 +1642,7 @@
       },
       "adminDash": {
         "title": "Admin-Dashboard",
-        "desc": "Eine dedizierte /admin-Seite mit vier Tabs: Benutzer, Karten, Berichte und Audit-Log. Admins erreichen sie über die Schaltfläche Verwaltung in der Toolbar."
+        "desc": "Eine eigene /admin-Seite mit Tabs für Benutzer, Zugang, Karten, Berichte, Audit-Log, Discord, Flaggen-Vorlagen und Standard-Layout. Admins erreichen sie über die Verwaltung-Schaltfläche in der Werkzeugleiste."
       },
       "userMgmt": {
         "title": "Benutzerverwaltung",
@@ -1224,6 +1679,22 @@
       "accessControl": {
         "title": "Benutzer-Zugriffskontrolle",
         "desc": "Bestimme, wer sich über deinen .env-Kern hinaus anmelden darf: eine DB-Zulassungsliste (aus CORP_ID/ALLIANCE_ID vorbefüllt) im Admin-Bereich, optionale automatische Aufnahme befreundeter Corps/Allianzen nach Standing (+5/+10) und eine Standing-Ansicht nach Stufe. Sitzungen werden live geprüft — Zugriff entziehen oder eine Corp verlassen meldet die Nutzer ab."
+      },
+      "invites": {
+        "title": "Einladungen mit Rolle",
+        "desc": "Setze einen Piloten auf die Zulassungsliste, bevor er sich je angemeldet hat, und wähle die Rolle, mit der er ankommt. Die Schaltfläche Einladung mailen öffnet eine fertig geschriebene EVE-Mail in deinem eigenen Client. DEFAULT_USER_ROLE legt die Rolle fest, mit der alle anderen starten."
+      },
+      "orgDefaults": {
+        "title": "Organisations-Standards",
+        "desc": "Übernimm deine eigene Panel-Anordnung als Start-Layout, das neue Mitglieder erben, und veröffentliche einen Standardsatz an Flaggen-Vorlagen für Verbindungen für alle."
+      },
+      "orgBranding": {
+        "title": "Dein Logo",
+        "desc": "Eine Instanz, die für eine Corp oder Allianz betrieben wird, zeigt deren Logo über der Login-Schaltfläche auf der Startseite und neben dem nexum-Logo in der Werkzeugleiste."
+      },
+      "prebuiltImages": {
+        "title": "Fertige Images",
+        "desc": "Jedes Release wird als sofort lauffähige Images in der GitHub Container Registry veröffentlicht, sodass ein Update nur ein docker compose pull ist. Backup- und Wiederherstellungsskripte kommen mit mehreren Instanzen auf einem Host zurecht."
       }
     },
     "forCorpsBody": "Betreibe Nexum als gemeinsames Deployment für deine Corp oder Allianz. Mitglieder erhalten für die Corp sichtbare Kettenkarten und private persönliche Karten in einem Tool, mit rollenbasierten Berechtigungen, Admin-Tools und Aktivitätsberichten pro Charakter.",
@@ -1252,6 +1723,10 @@
         "q": "Sind meine Daten sicher?",
         "a": "Nexum sieht dein EVE-Passwort nie — die Authentifizierung wird vollständig von CCPs EVE SSO abgewickelt. Gespeichert wird nur deine Charakteridentität und die Karten, die du baust. Deine Kartendaten liegen in einer privaten Datenbank und werden mit niemandem geteilt. Nutze Nexum dennoch nicht für die streng geheime Invasionsroute deiner Allianz — kein Tool im Internet ersetzt gute Operationssicherheit."
       },
+      "clipboard": {
+        "q": "Liest die Desktop-App meine Zwischenablage?",
+        "a": "Nur wenn du in der Desktop-App „Scans aus der Zwischenablage einfügen“ einschaltest. Das ist standardmäßig aus, und die Website sieht immer nur, was du selbst dort einfügst. Selbst dann zählt nur, was in EVE kopiert wurde: Die App prüft, dass EVE das Fenster im Vordergrund war, daher wird nichts verwendet, was du in einem Browser, Chat-Programm oder Krypto-Wallet kopierst (unter Windows wird es nicht einmal gelesen). Aus einer Kopie in EVE nimmt sie nur Sondenscanner-Ergebnisse und D-Scans; alles andere wird sofort verworfen, nie gespeichert oder gesendet. Die App verändert deine Zwischenablage nie. Das Einzige, was Nexum dort ablegt, ist nach einem Sprung der neue Lesezeichen-Name eines Wurmlochs, bereit zum Einfügen im Spiel. Falls also eine eingefügte Wallet-Adresse je anders herauskommt, ist das Schadsoftware auf deinem PC, nicht Nexum: Lass ihn prüfen."
+      },
       "reportBugs": {
         "q": "Kann ich Bugs melden, Feedback geben und Features wünschen?",
         "a": "Absolut. Das Projekt ist Open Source auf <gh>GitHub</gh> — eröffne ein Issue für Bugs oder Feature-Wünsche oder reiche einen Pull Request ein, wenn du dich traust. Feedback per In-Game-Mail an den mit diesem Account verbundenen Charakter funktioniert auch, falls GitHub nicht dein Ding ist."
@@ -1273,7 +1748,58 @@
         "a": "Ich hätte es lieber, wenn du das nicht tust, nein. Ich mache das nicht für ISK, also behalte es und gib es für etwas aus, in dem du in die Luft fliegen oder jemand anderen in die Luft jagen kannst!"
       }
     },
-    "footer": "EVE Online und das EVE-Logo sind eingetragene Marken von CCP hf. Alle Rechte weltweit vorbehalten. Nexum ist ein Drittanbieter-Tool und steht in keiner Verbindung zu CCP hf und wird von ihnen nicht unterstützt. · <license>Lizenz- & EVE-IP-Hinweis</license>"
+    "footer": "EVE Online und das EVE-Logo sind eingetragene Marken von CCP hf. Alle Rechte weltweit vorbehalten. Nexum ist ein Drittanbieter-Tool und steht in keiner Verbindung zu CCP hf und wird von ihnen nicht unterstützt. · <license>Lizenz- & EVE-IP-Hinweis</license>",
+    "desktopBody": "Nexum gibt es auch als Desktop-App für Windows und Linux. Es ist dasselbe Nexum mit deinem Login, deinen Karten und Einstellungen, plus Funktionen, die ein Browser nicht bieten kann: Die App kann EVEs eigene Logdateien auf deinem Rechner lesen und über dem Spiel bleiben. Alles in diesem Abschnitt braucht die Desktop-App; alles darüber funktioniert in beiden.",
+    "desktopFeatures": {
+      "logJumps": {
+        "title": "Sofortige Sprungverfolgung",
+        "desc": "Liest EVEs Local-Chatlog und bewegt dich auf der Karte im Moment des Sprungs, Sekunden bevor ESI ihn meldet. ESI bestätigt weiterhin jeden Schritt. Deine anderen eingeloggten Charaktere bewegen sich genauso."
+      },
+      "intelMap": {
+        "title": "Intel auf deiner Karte",
+        "desc": "Folge deinen Intel-Kanälen. Nennt eine Meldung ein System auf deiner Karte, pulsiert es rot, mit Ton. Stärke und Dauer wählst du selbst."
+      },
+      "intelFeed": {
+        "title": "Intel-Feed",
+        "desc": "Alle Intel-Kanäle in einem Feed in der Seitenleiste, mit der Sprungzahl jedes gemeldeten Systems. Kanäle ein- und ausschalten, System anklicken, um es auf der Karte zu finden, oder per Rechtsklick als Ziel oder Wegpunkt setzen."
+      },
+      "threatReported": {
+        "title": "Bedrohung gemeldet",
+        "desc": "Intel in deiner Annäherungsreichweite löst eine Warnung aus, kann vorgelesen werden und lässt Nexum in der Taskleiste aufblinken, während du spielst. Ein \"clr\" hebt sie auf."
+      },
+      "scanPaste": {
+        "title": "Scans einfügen",
+        "desc": "Kopiere Sondenscanner-Ergebnisse in EVE, und sie landen im ausgewählten System; kopiere einen D-Scan, und er öffnet sich im Analysator. Ganz ohne Alt-Tab. Aus, bis du es einschaltest. Es nimmt nur Kopien aus dem EVE-Client: Alles, was du in einer anderen App kopierst (Browser, Chat, Passwortmanager, Wallet), wird ignoriert, alles, was kein Scan ist, wird verworfen, ohne gespeichert oder gesendet zu werden, und die App verändert deine Zwischenablage nie."
+      },
+      "onTop": {
+        "title": "Immer im Vordergrund",
+        "desc": "Halte Nexum über dem EVE-Client und blende es von überall mit Alt+Shift+N ein oder aus."
+      },
+      "native": {
+        "title": "Systembenachrichtigungen und Tray",
+        "desc": "Nexums Warnungen kommen als Systembenachrichtigungen, und die App läuft im Infobereich weiter."
+      },
+      "menuBar": {
+        "title": "Menüleiste",
+        "desc": "Einstellungen, Zoom, Vollbild und alle Desktop-Optionen in einer richtigen Menüleiste."
+      },
+      "anyServer": {
+        "title": "Dein Server oder unserer",
+        "desc": "Nutzt standardmäßig eve-nexum.com. Du betreibst dein eigenes Nexum? Trag es in den Einstellungen ein."
+      }
+    },
+    "desktopSoon": "Demnächst",
+    "desktopSoonBody": "Die Nexum-Desktop-App für Windows und Linux: sofortige Sprungverfolgung aus EVEs Logs, Intel-Kanäle auf deiner Karte, Bedrohungswarnungen und mehr.",
+    "desktopSoonLink": "Was sie bietet",
+    "desktopOut": "Jetzt verfügbar",
+    "desktopDownloadLink": "Herunterladen",
+    "desktopMacNote": "macOS: Die App ist noch nicht signiert. Führe nach der Installation einmal im Terminal aus:",
+    "desktopAllDownloads": "Alle Downloads (.deb, .rpm) und Versionshinweise",
+    "desktopWinNote": "Windows: Der Button öffnet Nexum im Microsoft Store, der es ohne Warnung installiert und aktuell hält.",
+    "desktopHeroTitle": "Nexum gibt es jetzt als Desktop-App",
+    "desktopHeroBody": "Ein riesiger Schritt für die Erkundung: deine Sprünge in dem Moment aus EVEs eigenen Logs erfasst, deine Intel-Kanäle auf der Karte, Bedrohungsalarme mit Ton und Stimme, ein Overlay über dem Spiel und Scans, die eingefügt werden, sobald du sie kopierst. Kostenlos, für Windows und Linux.",
+    "desktopHeroMore": "Alles, was sie kann",
+    "desktopWinInstaller": "Oder lade das Installationsprogramm herunter (nicht signiert: Windows meldet eventuell, dass es deinen PC geschützt hat; wähle Weitere Informationen, dann Trotzdem ausführen)."
   },
   "language": {
     "label": "Sprache"
@@ -1290,9 +1816,39 @@
     "lessThan24h": "< 24 Std",
     "lessThan4h": "< 4 Std",
     "lessThan1h": "< 1 Std",
-    "broken": "Verbindung unterbrochen — die Wurmloch-Sig wurde gelöscht (Loch kollabiert)"
+    "broken": "Verbindung unterbrochen — die Wurmloch-Sig wurde gelöscht (Loch kollabiert)",
+    "showInfo": "Infos zu dieser Verbindung anzeigen",
+    "hideInfo": "Zum Einklappen klicken"
+  },
+  "mapKey": {
+    "title": "Kartenlegende",
+    "close": "Kartenlegende schließen",
+    "lifetime": "Lebensdauer",
+    "fresh": "Wurmloch mit mehr als einem Tag Restzeit oder unbekannter Lebensdauer.",
+    "lessThan24h": "Weniger als ein Tag übrig.",
+    "lessThan4h": "Weniger als 4 Stunden übrig, mit Countdown.",
+    "lessThan1h": "Weniger als eine Stunde übrig, mit Countdown.",
+    "expired": "Laut nexums Uhr ist seine Zeit abgelaufen. Die Uhr startet beim Eintragen des Lochs und nimmt die volle Lebensdauer des Typs an – ein spät gefundenes Loch kann also früher sterben als angezeigt.",
+    "expiredKept": "Auf dieser Karte bleibt es, bis jemand seine Signatur entfernt (Veraltete Wurmlöcher automatisch entfernen ist aus).",
+    "expiredCutNow": "Auf dieser Karte wird es sofort getrennt und seine Signaturen entfernt.",
+    "expiredCutAfter": "Auf dieser Karte wird es {{time}} später getrennt und seine Signaturen entfernt (Kollaps-Verzögerung).",
+    "broken": "Getrennt: Die Signatur wurde entfernt oder die Zeit des Lochs ist abgelaufen. Bleibt sichtbar, damit die Kette nachvollziehbar ist, wird aber bei Routen ignoriert. Kommt zurück, wenn wieder eine Signatur dazu passt oder jemand hindurchspringt. „Verwaiste Systeme entfernen“ räumt Systeme ab, die nur noch solche Verbindungen haben.",
+    "massSize": "Typ, Größe und Masse",
+    "type": "Wurmlochtyp und das größte Schiff, das hindurchpasst. S und M sind hervorgehoben, weil sie einschränken, was du mitnehmen kannst.",
+    "frigate": "Kurze Striche: Loch nur für Fregatten.",
+    "massStable": "Masse über der Hälfte gemeldet.",
+    "massHalf": "Weniger als die Hälfte der Masse übrig (oranger Kern).",
+    "massCritical": "Weniger als 10 % der Masse übrig (roter Kern).",
+    "other": "Andere Verbindungen",
+    "gate": "Stargate.",
+    "jumpgate": "Ansiblex-Sprungbrücke.",
+    "cyno": "Cyno-Sprungroute mit Entfernung. Die Punkte zeigen, welche Schiffsklassen es mit deiner Jump Drive Calibration schaffen.",
+    "watch": "Leuchten: passt zu deiner Beobachtungsliste.",
+    "flag": "Von deiner Corp oder Allianz markiert. Für die Notiz darüberfahren.",
+    "highlight": "Verbindungen des Systems, über dem du schwebst oder das du ausgewählt hast."
   },
   "mapNode": {
+    "kept": "Behalten: Aufräumaktionen lassen dieses System in Ruhe",
     "a0Sun": "A0-Sonne",
     "altLastKnown": "(zuletzt bekannt)",
     "characterFallback": "Charakter {{id}}",
@@ -1308,8 +1864,14 @@
     "jumpsFrom_other": "{{count}} Sprünge von {{origin}}",
     "jumps_one": "{{count}} Sprung",
     "jumps_other": "{{count}} Sprünge",
-    "killsTooltip": "{{ships}} Schiff · {{pods}} Pod-Kills diese Stunde",
-    "killsTooltipHint": "CCP-Stundenzählung · Killmail evtl. noch nicht auf zKillboard",
+    "killsTooltip": "{{ships}} · {{pods}} diese Stunde zerstört",
+    "killShips_one": "{{count}} Schiff",
+    "killShips_other": "{{count}} Schiffe",
+    "killPods_one": "{{count}} Pod",
+    "killPods_other": "{{count}} Pods",
+    "kills24h_one": "{{count}} Spielerkill in den letzten 24 Std.",
+    "kills24h_other": "{{count}} Spielerkills in den letzten 24 Std.",
+    "killsTooltipHint": "Aus dem Live-Kill-Feed und den stündlichen Zahlen von CCP",
     "recentKill": "Kill vor {{ago}} Min. ({{value}} ISK)",
     "scanned": "{{scanned}} von {{total}} Signaturen gescannt",
     "scoutConnectionsMulti": "{{names}}-Verbindungen",
@@ -1399,7 +1961,13 @@
       "evNewChain": "Neue Kette von anderen hinzugefügt",
       "threshold": "„In Reichweite“ nutzt den Schwellenwert der Näherungswarnungen.",
       "experimental": "Experimentelle Funktion",
-      "delayNote": "Die Stimme kann sich um bis zu 5 Sekunden verzögern. Der erste Durchlauf dauert länger."
+      "delayNote": "Die Stimme kann sich um bis zu 5 Sekunden verzögern. Der erste Durchlauf dauert länger.",
+      "downloadSize": "Beim ersten Einsatz wird die Stimme geladen, etwa {{mb}} MB (einmalig).",
+      "evIntel": "Neue Intel",
+      "desktopAlwaysOn": "In der Desktop-App immer an; auch Intel wird mit dieser Stimme vorgelesen. Hier stummschalten.",
+      "voiceOn": "Stimme",
+      "voiceVolume": "Lautstärke der Stimme — {{pct}} %",
+      "evWatchedAnyRange": "Beobachtete Piloten in Intel, in jeder Entfernung"
     },
     "bookmarkHelp": "Klicke in der Zeile einer Wurmloch-Signatur auf das Kopiersymbol, um einen fertigen Lesezeichennamen zu kopieren, und füge ihn in das Ingame-Lesezeichen ein. Erstelle den Namen mit diesen Tokens:",
     "browserNotifications": "Browser-Benachrichtigungen",
@@ -1425,6 +1993,8 @@
     "compact": "Kompakt",
     "connectionStyle": "Verbindungsstil",
     "connectionThickness": "Verbindungsstärke",
+    "linkSigIds": "Sig-IDs an Verbindungen",
+    "confirmKeyDelete": "Löschen per Entf/Rücktaste bestätigen",
     "copyFailed": "Kopieren fehlgeschlagen — bitte manuell markieren und kopieren",
     "copyLink": "Link kopieren",
     "corpSkipKspace": "K-Space nicht verfolgen (Corp/Allianz)",
@@ -1463,7 +2033,8 @@
       "shipKills": "Schiffs-Kills",
       "podKills": "Pod-Kills",
       "npcKills": "NPC-Kills",
-      "jumps": "Sprünge"
+      "jumps": "Sprünge",
+      "pilot": "Beobachteter Pilot"
     },
     "hidePresence": "Meine Anwesenheit verbergen",
     "hidePresenceHint": "Andere, die diese Karte ansehen, sehen nicht, wo du bist. Deine eigene Standortmarkierung bleibt sichtbar, und dies ist unabhängig vom Sprung-Tracking.",
@@ -1525,13 +2096,20 @@
     "notifProximity": "Nahe Bedrohungen",
     "notifWatchlist": "Beobachtungslisten-Treffer",
     "notifExits": "K-Space-Ausgänge",
+    "notifKills": "Kills auf der Karte",
+    "notifEol": "End-of-Life-Löcher",
     "notifExitsMinSec": "Melden bei Ausgängen ab",
     "notifExitsOff": "Aus — nie melden",
     "notifExitsHiSec": "Nur Hi-Sec",
     "notifExitsLowSec": "Low-Sec und besser",
     "notifExitsAny": "Jeder K-Space",
     "notifExitsHint": "Meldet einmalig, wenn ein Ausgang mit mindestens dieser Sicherheit in der Kette auftaucht. Standardmäßig aus.",
-    "notifVolume": "Lautstärke für Warnungen & Ansagen — {{pct}} %",
+    "notifKillsWhich": "Welche Kills",
+    "notifKillsSpecial": "Nur besondere Kills",
+    "notifKillsBillion": "1 Mrd.+ ISK",
+    "notifKillsAll": "Jeder auf der Karte markierte Kill",
+    "notifKillsHint": "Besonders heißt: ein verlorenes Capital, 1 Mrd.+ ISK oder ein Dictor, HIC oder Smartbomb auf der Killmail. End-of-Life-Meldungen kommen, wenn jemand anderes ein Loch auf dieser Karte auf unter 4 Stunden oder unter 1 Stunde setzt.",
+    "notifVolume": "Lautstärke der Töne — {{pct}} %",
     "openOptions": "Kartenoptionen",
     "optimizeConnections": "⟳ Verbindungen optimieren",
     "panelBelow": "Unter Karte",
@@ -1552,6 +2130,12 @@
       "west": "Links (Westen)",
       "north": "Oben (Norden)"
     },
+    "placementPattern": "Platzierungsmuster",
+    "placementPatternOptions": {
+      "clockwise": "Im Uhrzeigersinn",
+      "flower": "Blume (experimentell)"
+    },
+    "placementPatternFlowerHint": "Experimentell: Neue Systeme kommen in die nächste Spalte, zuerst auf gleicher Höhe, dann darüber, dann darunter, abwechselnd nach außen. Die Richtung folgt der Platzierungsrichtung oben.",
     "position": "Position",
     "poweredBy": "Bereitgestellt von",
     "proximityHint": "Warnen, wenn ein Inkursions-, Aufstands- oder feindliches Sov-System in Reichweite deines aktuellen Standorts ist.",
@@ -1569,16 +2153,28 @@
     "revoke": "Widerrufen",
     "revokeShareFailed": "Freigabe-Link konnte nicht widerrufen werden",
     "routeHint": "Kürzeste: wenigste Sprünge unabhängig von der Sicherheit. Sicher: bevorzugt High-Sec, Umweg über Low/Null nur wenn kein High-Sec-Pfad verfügbar ist.",
+    "routeSaferHint": "Gefahr meiden: wenigste Sprünge, umgeht aber Systeme mit Spieler-Kills in der letzten Stunde. Die Strenge legt fest, wie groß der Umweg sein darf.",
     "routeIncludeAnsiblex": "Ansiblex-Sprungtore einbeziehen",
+    "routeAvoidEol": "End-of-Life-Löcher meiden",
     "routeIncludeThera": "Thera-Verbindungen einbeziehen",
     "routeIncludeTurnur": "Turnur-Verbindungen einbeziehen",
     "routeIncludeWormholes": "Wurmlochkette einbeziehen",
     "routePreference": "Routenpräferenz",
     "routeSecure": "Sicher",
+    "routeSafer": "Gefahr meiden",
     "routeShortcutNote": "Routen über ein Wurmloch, Thera, Turnur oder ein Sprungtor können nicht als spielinternes Ziel oder Wegpunkt gesetzt werden — Rechtsklick auf ein K-Space-System in der Route, um stattdessen dorthin zu navigieren.",
+    "routeAvoid": "Systeme meiden",
+    "routeAvoidAdd": "System zum Meiden hinzufügen",
+    "routeAvoidRemove": "{{name}} entfernen",
+    "routeAvoidHint": "Routen in nexum (nächste Systeme, Routenplaner, Sprunganzahlen) führen nie durch diese Systeme. Der Autopilot von EVE nutzt im Spiel seine eigene Meiden-Liste.",
+    "waypointSendTo": "Ziel geht an",
+    "waypointSendToMe": "Diesen Charakter",
+    "waypointSendToAllOnline": "Alle eingeloggten Charaktere",
+    "waypointSendToHint": "Gilt überall für „Ziel setzen“ und „Wegpunkt hinzufügen“. Jeder Charakter plant seine eigene Route von seinem Standort aus; nicht eingeloggte Charaktere werden übersprungen.",
     "routeShortest": "Kürzeste",
     "sections": {
       "mapOptions": "Kartenoptionen",
+      "appearance": "Darstellung",
       "wormholeBookmarks": "Lesezeichen",
       "bookmarks": "Lesezeichen",
       "mapControls": "Kartensteuerung",
@@ -1597,6 +2193,7 @@
       "mergeMaps": "Karten zusammenführen",
       "liveSharing": "Live-Karten-Übertragung",
       "shareMap": "Karte teilen",
+      "auditLog": "Änderungsprotokoll",
       "shortcuts": "Tastenkürzel",
       "notifications": "Benachrichtigungen",
       "announcer": "Sprachansage",
@@ -1625,11 +2222,19 @@
     "showRegionBorders": "Regionsgrenzen zeigen",
     "showRegionBordersTooltip": "Markiert Systeme, deren Stargates in eine andere Region führen, mit dem Namen der Region. Das Nachbarsystem wird nicht zur Karte hinzugefügt.",
     "sigBookmark": "Wurmloch-Lesezeichen",
+    "k162Bookmark": "Ausgehendes Lesezeichen (nur K162)",
+    "k162BookmarkPlaceholder": "Leer: verwendet das Wurmloch-Lesezeichenformat",
+    "k162BookmarkHelp": "Wird statt des Wurmloch-Formats oben verwendet, aber nur für K162, wann immer ein Lesezeichenname kopiert wird (per Kopiersymbol oder nach einem Sprung). Es nutzt dieselben Tokens. Bleibt es leer, verwenden K162 das Wurmloch-Lesezeichenformat. Hat die Karte ein eigenes Wurmloch-Format, gilt dieses für jedes Loch, auch für K162.",
     "siteBookmark": "Site-Lesezeichen (relic / data / gas)",
     "siteBookmarkHelp": "Klicke in einer relic-, data- oder gas-Signaturzeile auf das Kopiersymbol für einen einfügefertigen Lesezeichennamen. Baue ihn mit diesen Tokens:",
+    "copyBookmarkOnJump": "Lesezeichennamen nach einem Sprung kopieren",
+    "copyBookmarkOnJumpHelp": "Wenn ein Sprung einträgt, wohin ein Loch führt, landet sein Lesezeichenname (im Format oben) in deiner Zwischenablage. Bist du gerade im Spiel, wird er kopiert, sobald du wieder in nexum klickst.",
     "skipKspace": "K-Space nicht verfolgen",
     "skipKspaceHint": "Wenn aktiv, wird nur das erste K-Space-System nach dem Sprung aus dem J-Space und das letzte vor dem Sprung zurück in den J-Space erfasst — alles dazwischen wird übersprungen. Nur HS/LS/NS; Pochven wird immer verfolgt.",
     "snapToGrid": "Am Raster ausrichten",
+    "gridStyle": "Rasterstil",
+    "gridStyleLines": "Linien",
+    "gridStyleDots": "Punkte",
     "spreadNodes": "⊞ Knoten verteilen",
     "spreadNodesTooltip": "Systemknoten anpassen, um Überlappungen zu vermeiden",
     "staleHint": "Systeme abblenden, die im gewählten Intervall nicht aktualisiert wurden, damit alte Kettenreste auf einen Blick erkennbar sind.",
@@ -1658,7 +2263,97 @@
     "wandererImported": "Aus Wanderer importiert: {{systems}} Systeme, {{connections}} Verbindungen ({{skipped}} übersprungen).",
     "working": "Arbeitet…",
     "panelColumns": "Panel-Spalten",
-    "panelColumnsTooltip": "Teilt die Bereiche des Panels in nebeneinanderliegende Spalten, sodass Notizen oder das Killboard neben den Signaturen statt darunter stehen."
+    "panelColumnsTooltip": "Teilt die Bereiche des Panels in nebeneinanderliegende Spalten, sodass Notizen oder das Killboard neben den Signaturen statt darunter stehen.",
+    "homeColor": "Farbe des Heimatsystems",
+    "hereColor": "Farbe für „Du bist hier“",
+    "herePulse": "Pulsieren bei „Du bist hier“",
+    "herePulseOptions": {
+      "off": "Aus (fester Ring)",
+      "subtle": "Dezent",
+      "normal": "Normal",
+      "strong": "Stark"
+    },
+    "resetColor": "Zurücksetzen",
+    "connInfo": "Verbindungsinfos",
+    "connInfoFull": "Immer anzeigen",
+    "connInfoFolded": "Eingeklappt",
+    "importSystemsTitle": "Systeme aus CSV- oder tabulatorgetrennten Zeilen zu dieser Karte hinzufügen",
+    "importSystems": "↑ Systeme aus CSV importieren",
+    "mapBgColor": "Kartenhintergrundfarbe",
+    "gridColor": "Rasterfarbe",
+    "showGrid": "Raster",
+    "bgImage": "Hintergrundbild",
+    "bgImageChoose": "Auswählen…",
+    "bgImageChange": "Ändern…",
+    "bgImageRemove": "Entfernen",
+    "bgImageHint": "Ein eigenes Bild hinter der Karte. Es bleibt nur auf diesem Gerät und wird nie hochgeladen, also in der Desktop-App oder einem anderen Browser erneut einrichten. Abdunkeln, damit Systeme gut lesbar bleiben.",
+    "bgImageFit": "Bildanpassung",
+    "bgImageDim": "Bild abdunkeln: {{pct}} %",
+    "bgImageTooBig": "Das Bild ist zu groß (höchstens 20 MB).",
+    "bgImageFailed": "Das Bild konnte nicht verwendet werden. Versuche PNG, JPEG oder WebP.",
+    "bgFitOptions": {
+      "cover": "Füllen",
+      "contain": "Einpassen",
+      "tile": "Kacheln"
+    },
+    "orgBg": "Corp-/Allianz-Hintergrund",
+    "orgBgDefaultNamed": "Standard ({{name}})",
+    "orgBgDefaultNone": "Standard (keiner)",
+    "orgBgNone": "Keiner",
+    "orgBgUnnamed": "Bild {{n}}",
+    "orgBgOverridden": "Stattdessen wird dein eigenes Bild unten angezeigt. Entferne es, um dieses zu sehen.",
+    "theme": "Farbschema",
+    "themes": {
+      "nexum": "Nexum (Standard)",
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar",
+      "carbon": "Carbon",
+      "photon": "Photon"
+    },
+    "themeEditor": {
+      "create": "Neues Farbschema",
+      "edit": "Bearbeiten",
+      "delete": "Löschen",
+      "name": "Name",
+      "untitled": "Mein Farbschema",
+      "custom": "Deine Farbschemata",
+      "hint": "Die ganze App zeigt deine Farben schon beim Bearbeiten. Kartenfarben, Symbole und Alarme bleiben gleich.",
+      "tooLight": "Wähle einen dunkleren Hintergrund: Die Schrift in nexum ist hell und wäre sonst schwer lesbar.",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "limit": "Bis zu {{max}} eigene Farbschemata. Lösche eines, um ein neues anzulegen.",
+      "seeds": {
+        "primary": "Fenster und Rahmen",
+        "highlight": "Hervorhebung",
+        "bg": "Hintergrund",
+        "accent": "Akzent"
+      }
+    },
+    "themeIntensity": "Farbintensität: {{pct}} %",
+    "homeShape": "Umriss des Heimatsystems",
+    "homeShapes": {
+      "octagon": "Achteck",
+      "rounded": "Abgerundet",
+      "shield": "Schild",
+      "fortress": "Festung",
+      "hexagon": "Sechseck",
+      "spiked": "Stachelig"
+    },
+    "notifIntel": "Intel gemeldet",
+    "notifIntelSound": "Intel-Ton",
+    "notifIntelPreview": "Anhören",
+    "intelSounds": {
+      "twoTone": "Zwei Töne",
+      "chime": "Glockenspiel",
+      "ping": "Ping",
+      "bell": "Glocke",
+      "blip": "Blip",
+      "alarm": "Alarm",
+      "low": "Tiefe Töne"
+    },
+    "notifSounds": "Töne"
   },
   "mass": {
     "billionKg": "{{value}} Mrd. kg",
@@ -1722,7 +2417,8 @@
     "killboard": "zKillboard",
     "activity": "Aktivität",
     "undock": "In ein schwebendes Fenster ablösen",
-    "redock": "Wieder andocken"
+    "redock": "Wieder andocken",
+    "pvp": "PvP-Aktivität"
   },
   "panes": {
     "noEveSystem": "Kein EVE-System verknüpft",
@@ -1754,12 +2450,35 @@
     "riskFrig": "Fregatten-Loch",
     "jspaceNoWaypoint": "Wurmloch-Systeme können nicht als Autopilot-Ziel gesetzt werden.",
     "viaAnsiblex": "Ansiblex-Sprungtor",
-    "viaMap": "auf {{map}}"
+    "viaMap": "auf {{map}}",
+    "fromPinned": "Sprünge ab {{system}} (auf der Karte gewählt)",
+    "clearPinned": "Meinen Standort nutzen",
+    "originSkipped": "Von {{name}} aus ist keine Route möglich, daher zählen die Sprünge ab deinem eigenen Standort.",
+    "copyRoute": "Route als Text kopieren",
+    "copied": "Route kopiert",
+    "copyFailed": "Route konnte nicht kopiert werden",
+    "copyWormhole": "Wurmloch",
+    "copyAnsiblex": "Ansiblex",
+    "copyEol": "EOL",
+    "copyCrit": "kritisch",
+    "copyFrig": "Fregatte"
   },
   "routeToast": {
     "destinationSet": "Ziel festgelegt auf {{system}}",
     "waypointAdded": "{{system}} erfolgreich zu den Wegpunkten hinzugefügt.",
-    "failed": "Wegpunkt konnte nicht gesetzt werden — ist dein Charakter online?"
+    "failed": "Wegpunkt konnte nicht gesetzt werden — ist dein Charakter online?",
+    "destinationSetFor_one": "Ziel {{system}} für {{count}} Charakter gesetzt",
+    "destinationSetFor_other": "Ziel {{system}} für {{count}} Charaktere gesetzt",
+    "waypointAddedFor_one": "{{system}} für {{count}} Charakter zu den Wegpunkten hinzugefügt",
+    "waypointAddedFor_other": "{{system}} für {{count}} Charaktere zu den Wegpunkten hinzugefügt",
+    "notSentTo": "Nicht gesendet an: {{list}}",
+    "noneSent": "Für keinen Charakter gesetzt: {{list}}",
+    "reason": {
+      "offline": "nicht eingeloggt",
+      "no_scope": "Wegpunkte nicht erlaubt",
+      "token_expired": "erneut einloggen",
+      "esi_error": "EVE hat nicht geantwortet"
+    }
   },
   "scout": {
     "noConnections": "Keine {{system}}-Verbindungen.",
@@ -1767,6 +2486,7 @@
     "sortLabel": "Sortieren",
     "sortAge": "Wurmloch-Lebensdauer",
     "sortShortest": "Kürzeste Route",
+    "sortSafer": "Gefahr meiden",
     "sortSecure": "Sichere Route",
     "inSig": "inSig",
     "outSig": "outSig",
@@ -1787,6 +2507,7 @@
   "session": {
     "idleLogout": "Wegen Inaktivität abgemeldet.",
     "ended": "Ihre Sitzung wurde beendet — bitte melden Sie sich erneut an.",
+    "reconnecting": "nexum ist gerade nicht erreichbar – neuer Versuch läuft. Deine Anmeldung bleibt bestehen.",
     "lockedTitle": "Pausiert",
     "lockedHint": "Du warst inaktiv, daher wurde die Karte pausiert. Deine Anmeldung ist noch aktiv.",
     "resumeAs": "Weiter als {{name}}",
@@ -1823,7 +2544,12 @@
     "panelsHint": "Wähle, welche Abschnitte in der Seitenleiste erscheinen. Ausgeblendete behalten ihren Platz und kehren beim Wiedereinschalten dorthin zurück.",
     "panelsAllHidden": "Alle Abschnitte sind ausgeblendet — die Seitenleiste bleibt leer.",
     "emptyTitle": "Es werden keine Abschnitte angezeigt. Wähle hier aus, welche du möchtest.",
-    "routePlanner": "Routenplaner"
+    "routePlanner": "Routenplaner",
+    "intel": "Intel",
+    "popOut": "In eigenem Fenster öffnen",
+    "poppedOut": "In eigenem Fenster geöffnet.",
+    "bringBack": "Zurückholen",
+    "useful": "Nützliche Systeme"
   },
   "sigType": {
     "combat": "Kampf",
@@ -1854,6 +2580,9 @@
     "removeDelayInstant": "Sofort",
     "filterLabel": "Nach Typ filtern",
     "filterClear": "Zurücksetzen",
+    "drifterHole": "Drifter",
+    "drifterHoles": "Drifter",
+    "drifterChipHint": "Drifter-Löcher (im Scanner „Unidentified Wormhole“)",
     "noMatchFilter": "Keine Signaturen entsprechen dem Filter",
     "setTypeAria": "Typ für ausgewählte Signaturen festlegen",
     "setType": "Typ festlegen ({{count}})…",
@@ -1865,18 +2594,28 @@
     "copyBookmark": "Lesezeichenname kopieren",
     "bookmarkCopied": "Kopiert: {{name}}",
     "bookmarkCopyFailed": "Kopieren in die Zwischenablage fehlgeschlagen",
+    "chainReserve": "Diesem Loch die nächste Kettennummer geben und sein Lesezeichen kopieren",
+    "chainNumbered": "Kettennummer {{label}}: klicken, um das Lesezeichen zu kopieren",
+    "chainReservedClear": "Kettennummer {{label}}, reserviert: klicken, um das Lesezeichen zu kopieren, Rechtsklick gibt die Nummer zurück",
+    "chainNumberAll": "Alle nummerieren",
+    "chainNumberAllHint": "Kettennummern für jedes Loch ohne Nummer reservieren: Statics zuerst, dann nach Signatur-ID",
+    "chainNumberedAll": "Reservierte Kettennummern: {{count}}",
+    "chainCleared": "Nummer {{label}} zurückgegeben",
+    "chainReserveFailed": "Kettennummer konnte nicht reserviert werden",
+    "chainClearFailed": "Kettennummer konnte nicht entfernt werden",
     "colType": "Gruppe",
     "colWh": "Typ",
     "colLeadsTo": "Führt zu",
     "colWhState": "Status",
-    "colWhStateHint": "Masse und Restlebensdauer eines Wurmlochs. Beides lässt sich im All am Loch ablesen, also schon vor dem Sprung eintragbar.",
-    "whStateMass": "Masse: klicken für voll / unter 50 % / unter 10 %",
-    "whStateLife": "Lebensdauer: klicken für unbekannt / unter 1 Tag / unter 4 Stunden / unter 1 Stunde / abgelaufen",
+    "colWhStateHint": "Größe, Masse und Restlebensdauer eines Wurmlochs. Alle drei lassen sich im All am Loch ablesen und daher vor dem Sprung eintragen.",
+    "whStateMass": "Masse",
+    "whStateLife": "Lebensdauer",
     "colName": "Name",
     "colNotes": "Notizen",
     "colAge": "Alter",
     "colUpdated": "Aktualisiert",
     "columns": "Spalten",
+    "groupIcons": "Gruppe als Symbole",
     "namePlaceholder": "Seitenname",
     "colSafe": "Sicher",
     "safeYes": "Sicher — kein Kampf",
@@ -1885,7 +2624,10 @@
     "countFiltered": "{{shown}} von {{total}}",
     "countTotal": "Signaturen gesamt: {{count}}",
     "countHint": "Signaturen in diesem System",
-    "countFilteredHint": "Angezeigte Signaturen von der Gesamtzahl des Systems"
+    "countFilteredHint": "Angezeigte Signaturen von der Gesamtzahl des Systems",
+    "whStateSize": "Größe",
+    "whSizeFromType": "laut Typ",
+    "whSizeUnknown": "Nicht notiert"
   },
   "stats": {
     "title": "Benutzerstatistik",
@@ -1970,11 +2712,16 @@
     "alliance": "Allianz",
     "corp": "Corp",
     "faction": "Fraktion",
+    "sovAdm": "ADM",
+    "sovAdmTip": "Activity Defense Multiplier (1–6): Je höher, desto länger braucht ein Angreifer, um den Sov-Hub einzunehmen.",
+    "sovVulnerability": "Verwundbar",
+    "sovVulnerableNow": "Jetzt, bis {{end}} EVE",
+    "sovVulnerableNext": "{{start}}–{{end}} EVE (in {{in}})",
     "personal": "Persönlich",
     "refreshStandings": "Standings jetzt von ESI aktualisieren (umgeht die 6h-TTL)",
     "standingsRefreshed": "Standings aktualisiert — {{personal}} persönlich · {{corp}} Corp · {{alliance}} Allianz-Kontakte",
-    "noContactsRefreshed": "Es konnten keine Kontakte aktualisiert werden. Dem Token fehlt möglicherweise der read_contacts-Scope — melde dich ab und wieder an.",
-    "standingsNotLoaded": "Standings noch nicht geladen. Wenn dies bestehen bleibt, melde dich ab und wieder an, um die read_contacts-Scopes zu gewähren.",
+    "noContactsRefreshed": "Es konnten keine Kontakte aktualisiert werden.",
+    "standingsNotLoaded": "Standings noch nicht geladen.",
     "standingNotInBucket": "{{label}}: du bist in keiner",
     "standingNotSet": "{{label}}: kein Standing gesetzt",
     "standingValue": "{{label}}: {{value}}",
@@ -2011,6 +2758,9 @@
     "discord": "Discord",
     "esiOffline": "ESI: Offline",
     "esiOnline": "ESI: Online",
+    "latency": "{{ms}} ms",
+    "nexumOffline": "Nexum: Nicht erreichbar",
+    "nexumOnline": "Nexum: Online",
     "getMoreMaps": "+ Mehr Karten erhalten",
     "help": "Hilfe & Anleitung",
     "lastKnownSystem": "Letztes bekanntes System",
@@ -2040,7 +2790,16 @@
       "insurgency": "Aufstand",
       "hostileSov": "Feindliche Sov",
       "threat": "Bedrohung",
-      "closest": "Nächstes {{label}}-System"
+      "closest": "Nächstes {{label}}-System",
+      "intel": "Bedrohung gemeldet",
+      "intelHere": "In deinem System gemeldet: {{system}}",
+      "intelNear_one": "{{system}}: {{count}} Sprung von dir",
+      "intelNear_other": "{{system}}: {{count}} Sprünge von dir",
+      "intelSpeakReported": "{{system}}, gemeldet",
+      "intelSpeakHere": "{{system}}, in deinem System",
+      "intelSpeak_one": "{{system}}, {{count}} Sprung",
+      "intelSpeak_other": "{{system}}, {{count}} Sprünge",
+      "watchedSpeak": "Beobachteter Pilot, {{pilots}}"
     },
     "resetLayout": "Symbolleisten-Layout zurücksetzen",
     "role": "Rolle: {{role}}",
@@ -2129,7 +2888,13 @@
   },
   "waypoint": {
     "setDestination": "Ziel festlegen",
-    "addWaypoint": "Wegpunkt hinzufügen"
+    "addWaypoint": "Wegpunkt hinzufügen",
+    "sendTo": "An Charaktere senden…",
+    "sendToTitle": "{{system}} senden an…",
+    "sendToHint": "Jeder Charakter plant seine eigene Route von seinem Standort aus. Nur eingeloggte Charaktere können es empfangen.",
+    "you": "du",
+    "offline": "offline",
+    "noneOnline": "Keiner deiner Charaktere ist eingeloggt."
   },
   "whChart": {
     "open": "⊟ Wurmloch-Referenz",
@@ -2170,7 +2935,24 @@
   },
   "exits": {
     "notifTitle": "K-Space-Ausgang",
-    "appeared": "{{name}} ({{security}}) ist in der Kette"
+    "appeared": "{{name}} ({{security}}) ist in der Kette",
+    "appearedMany_one": "{{count}} neuer K-Space-Ausgang in der Kette",
+    "appearedMany_other": "{{count}} neue K-Space-Ausgänge in der Kette"
+  },
+  "alerts": {
+    "killTitle": "Kill in {{system}}",
+    "killBody": "{{victim}} hat {{ship}} verloren ({{value}} ISK)",
+    "someone": "Jemand",
+    "aShip": "ein Schiff",
+    "special": {
+      "capital": "Capital",
+      "billion": "1 Mrd.+ ISK",
+      "dictor": "Dictor/HIC",
+      "smartbomb": "Smartbomb"
+    },
+    "eolTitle": "Wurmloch am Lebensende",
+    "eolBody4h": "{{a}} ↔ {{b}} ist End of Life (unter 4 Stunden)",
+    "eolBody1h": "{{a}} ↔ {{b}} hat weniger als 1 Stunde übrig"
   },
   "tripwire": {
     "title": "Aus Tripwire importieren (experimentell)",
@@ -2211,7 +2993,28 @@
     "nameToSave": "Name zum Speichern…",
     "save": "Speichern",
     "loadPlan": "Diese Route laden",
-    "deletePlan": "Diese Route löschen"
+    "deletePlan": "Diese Route löschen",
+    "setRoute": "Route setzen",
+    "setDestinationHint": "Sendet {{to}} als Ziel an deinen Autopiloten im Spiel und löscht deine Wegpunkte. Das Spiel plant den Weg selbst über Stargates ab deinem Standort: Wurmlöcher und Abkürzungen dieser Route nutzt es nicht.",
+    "setRouteHint": "Sendet {{from}} als Ziel und danach {{to}} als Wegpunkt, sodass der Autopilot dich zuerst zum Start bringt (entfällt, wenn du schon dort bist). Das Spiel plant jede Etappe über Stargates.",
+    "setRouteJspace": "{{from}} liegt nicht im K-Space, daher kann das Spiel es nicht als Wegpunkt nehmen. Nutze „Ziel festlegen“.",
+    "highlight": "Auf Karte zeigen",
+    "highlightOff": "Nicht mehr zeigen",
+    "highlightHint": "Hebt die Systeme und Verbindungen dieser Route auf der geöffneten Karte hervor und blendet den Rest ab.",
+    "highlightNone": "Keines der Systeme dieser Route ist auf der geöffneten Karte.",
+    "routing": "Routing",
+    "routingOptions": {
+      "global": "Globale Einstellungen",
+      "shortest": "Kürzeste",
+      "secure": "Sicher",
+      "safer": "Gefahr meiden"
+    },
+    "theraTurnur": "Thera & Turnur",
+    "wormholes": "Kartierte Wurmlöcher",
+    "strictness": "Strenge",
+    "strictnessHint_one": "Höher ist strenger: Ein Kill in der letzten Stunde ist {{count}} Sprung Umweg wert.",
+    "strictnessHint_other": "Höher ist strenger: Ein Kill in der letzten Stunde ist {{count}} Sprünge Umweg wert.",
+    "routingLocalHint": "Nur dieser Planer routet so. Der Rest der Karte behält deine Routen-Einstellungen; Ansiblex und deine Meiden-Liste gelten weiterhin. Kartierte Wurmlöcher sind die Kette dieser Karte. „Gefahr meiden“ umgeht Systeme mit Spieler-Kills in der letzten Stunde."
   },
   "flagPresets": {
     "title": "Flaggen-Vorlagen",
@@ -2227,5 +3030,335 @@
   "orgLogos": {
     "alliance": "Allianzlogo",
     "corp": "Corp-Logo"
+  },
+  "update": {
+    "available": "Eine neue Version von Nexum ist verfügbar.",
+    "reload": "Neu laden"
+  },
+  "scopes": {
+    "titleLogin": "Wähle, worauf Nexum zugreifen darf",
+    "titleAdd": "Wähle, worauf Nexum bei deinem neuen Charakter zugreifen darf",
+    "titleChange": "Worauf Nexum bei {{name}} zugreifen darf",
+    "introChoice": "Nexum liest deinen Charakter über den offiziellen EVE-Login. Der Standort ist Pflicht, der Rest liegt bei dir. Was du abwählst, bleibt in Nexum sichtbar und sagt dir beim Benutzen, was es braucht.",
+    "introAll": "Dieser Server fragt nach allem, daher gibt es hier nichts auszuwählen. Hier siehst du, was Nexum liest und wofür jeder Teil genutzt wird. Ein erneuter Login erneuert den Zugriff dieses Charakters.",
+    "loading": "Lädt…",
+    "required": "Pflicht",
+    "usedFor": "Genutzt für:",
+    "changeLater": "Du kannst das jederzeit über den Schlüssel-Button neben jedem Charakter im Charaktermenü ändern.",
+    "continue": "Weiter zum EVE-Login",
+    "loginAgain": "Erneut anmelden",
+    "menuItem": "Ändern, worauf Nexum zugreifen darf",
+    "updated": "Zugriff für {{name}} aktualisiert.",
+    "needsSelf": "Dafür wird „{{group}}“ benötigt, was dieser Charakter nicht erlaubt hat.",
+    "needsChar": "Dafür wird „{{group}}“ benötigt, was {{name}} nicht erlaubt hat.",
+    "enable": "Aktivieren",
+    "groups": {
+      "location": {
+        "title": "Standort",
+        "desc": "In welchem System dein Charakter ist und ob du in EVE eingeloggt bist. Nexum prüft das nur, solange du eingeloggt bist.",
+        "affects": "das Zeichnen deiner Kette beim Springen, die Anzeige von dir und deinen Corp-Kameraden auf der Karte sowie die Standorte deiner Alts."
+      },
+      "ship": {
+        "title": "Schiff",
+        "desc": "Welches Schiff du fliegst.",
+        "affects": "dein Schiff neben deinem Namen auf der Karte, das aktuelle Schiff im Massenrechner, die Masse jedes Sprungs im Sprungprotokoll und die Unterscheidung zwischen Pod-Tod und echtem Sprung."
+      },
+      "waypoints": {
+        "title": "Wegpunkte",
+        "desc": "Erlaubt Nexum, eine Route in deinen EVE-Autopiloten zu setzen. Nexum kann nur Wegpunkte setzen, nicht dein Schiff fliegen.",
+        "affects": "Ziel festlegen und Wegpunkt hinzufügen, für diesen Charakter oder alle eingeloggten Charaktere auf einmal."
+      },
+      "standings": {
+        "title": "Persönliche Standings",
+        "desc": "Deine persönlichen Kontakte und die Standings, die du gesetzt hast. Nur du siehst sie.",
+        "affects": "die Freund-/Feind-Färbung von Piloten, Corps, Systemen und Strukturen auf der Karte, im Killboard und in der Souveränitätsansicht."
+      },
+      "orgStandings": {
+        "title": "Corp- und Allianz-Standings",
+        "desc": "Die Standings, die deine Corp und Allianz gesetzt haben: dieselben Listen, die jedes Mitglied im Spiel sieht. Der Login eines Mitglieds hält sie für die ganze Corp aktuell.",
+        "affects": "den schnellen Blick, ob du in freundlichem oder feindlichem Gebiet bist, und Standing-basierten Zugang, wo deine Admins ihn nutzen."
+      },
+      "citadels": {
+        "title": "Upwell-Strukturen",
+        "desc": "Fragt EVE, in welchem System eine Spielerstruktur steht und welcher Corp sie gehört. EVE antwortet nur für Strukturen, an denen dein Charakter docken kann.",
+        "affects": "den Besitzer von Zitadellen, die du hinzufügst (und damit ihre Standing-Färbung), und wo deine Klone sind, wenn sie in einer Zitadelle liegen."
+      },
+      "fleet": {
+        "title": "Flotte",
+        "desc": "Wo deine Flottenmitglieder sind. Funktioniert nur, wenn du Flottenboss oder Wing- bzw. Squad-Commander bist.",
+        "affects": "Flottenmitglieder auf der Karte."
+      },
+      "clones": {
+        "title": "Klone",
+        "desc": "Wo deine Sprungklone und dein Medizinklon sind und wann du zuletzt einen Klonsprung gemacht hast.",
+        "affects": "den Klone-Bereich."
+      },
+      "director": {
+        "title": "Direktoren-Werkzeuge",
+        "desc": "Wirkt nur, wenn dein Charakter im Spiel Station Manager oder Director ist. Dein Login lädt dann die Zitadellen deiner Corp für alle in der Corp auf die Karte.",
+        "affects": "die Zitadellen deiner Corp im Sprungplaner und in den Strukturlisten."
+      }
+    }
+  },
+  "intelFeed": {
+    "all": "Alle",
+    "settings": "Intel-Einstellungen",
+    "noChannels": "Noch keine Intel-Kanäle. Füge sie in den Einstellungen der Desktop-App hinzu.",
+    "empty": "Noch nichts gemeldet.",
+    "show": "{{channel}} anzeigen",
+    "hide": "{{channel}} ausblenden",
+    "selectSystem": "{{system}} auf der Karte zeigen"
+  },
+  "announcerOptIn": {
+    "title": "Sprachansage einschalten?",
+    "body": "Nexum kann dir während des Fliegens Hinweise ansagen: gefährlicher Raum und Incursions in Reichweite, aktuelle Kills in der Nähe, sich verbindende Charaktere und neue Ketten, die andere hinzugefügt haben. Die Stimme läuft auf deinem eigenen Gerät. Nur auf Englisch, experimentell.",
+    "download": "Beim Einschalten wird die Stimme einmalig geladen, etwa {{mb}} MB; danach liegt sie im Cache.",
+    "sub": "Du kannst das jederzeit im Bereich {{section}} der Seitenleiste ändern, eine Stimme wählen und festlegen, welche Ereignisse angesagt werden.",
+    "noThanks": "Nein danke",
+    "enable": "Einschalten"
+  },
+  "offMap": {
+    "title": "{{system}} ist nicht auf dieser Karte",
+    "kspaceMap": "Die Admins dieser Karte haben eingestellt, dass Hi-, Low- und Nullsec-Systeme beim Fliegen nicht erfasst werden.",
+    "kspaceYou": "Deine Einstellung \"K-Space nicht verfolgen\" ist an, daher werden Hi-, Low- und Nullsec-Systeme nicht erfasst.",
+    "trackingOff": "Das Sprung-Tracking ist aus, daher werden angeflogene Systeme nicht hinzugefügt.",
+    "readOnly": "Du kannst diese Karte ansehen, aber nichts hinzufügen.",
+    "locked": "Diese Karte ist gesperrt, daher wird nichts hinzugefügt.",
+    "add": "Zur Karte hinzufügen",
+    "hide": "Ausblenden"
+  },
+  "scanPaste": {
+    "otherCharacter": "Scan nicht eingefügt: Nur Scans aus dem EVE-Fenster von {{name}} werden verwendet (Einstellungen der Nexum-App)."
+  },
+  "rollPlan": {
+    "title": "Sprungplan",
+    "addShip": "Schiff hinzufügen",
+    "myRoller": "Mein Roller: {{name}} ({{cold}}/{{hot}})",
+    "removeShip": "{{name}} entfernen",
+    "ship": "Schiff",
+    "toggleHeat": "Zwischen kalt und heiß wechseln",
+    "out": "hin",
+    "back": "zurück",
+    "flown": "geflogen",
+    "removePass": "Diesen Sprung entfernen",
+    "outcome": {
+      "safe": "Verbrauchte Masse nach diesem Sprung. Das Loch kann dabei nicht kollabieren.",
+      "risky": "Verbrauchte Masse nach diesem Sprung. Das Loch könnte dabei kollabieren.",
+      "collapse": "Verbrauchte Masse nach diesem Sprung. Das Loch kollabiert dabei."
+    },
+    "strands": "Sprung {{n}} könnte das Loch schließen, während {{ship}} auf der anderen Seite ist.",
+    "addPass": "Sprung hinzufügen",
+    "flyNext": "Nächsten fliegen",
+    "flyNextTitle": "{{ship}} springt: {{mass}} kommen zur verbrauchten Masse hinzu",
+    "undoFlown": "Geflogenen zurücknehmen",
+    "clear": "Plan leeren",
+    "tooHeavy": "Zu schwer für dieses Loch (max. Sprungmasse {{max}})"
+  },
+  "errorScreen": {
+    "title": "Etwas ist schiefgelaufen",
+    "hint": "Nexum ist auf einen Fehler gestoßen und hat angehalten. Neu laden, um weiterzumachen. Um ihn zu melden, kopiere die Details und schick sie uns.",
+    "reload": "Neu laden",
+    "copy": "Fehlerdetails kopieren"
+  },
+  "exportSystems": {
+    "title": "Systeme exportieren",
+    "format": "Format",
+    "formats": {
+      "csv": "CSV",
+      "tsv": "Tabulatorgetrennt",
+      "json": "JSON"
+    },
+    "skipLocked": "Gesperrte Systeme weglassen ({{count}})",
+    "summary": "Systeme: {{systems}}. Zeilen: {{rows}}, eine pro Signatur.",
+    "loading": "Systeme werden geladen…",
+    "loadFailed": "Die Systeme konnten nicht geladen werden.",
+    "copy": "Kopieren",
+    "save": "Datei speichern",
+    "copied": "In die Zwischenablage kopiert.",
+    "copyFailed": "Kopieren in die Zwischenablage fehlgeschlagen."
+  },
+  "groupMeaning": {
+    "map": "Die Karte",
+    "chain": "Eine gespeicherte Kette",
+    "title": "Gruppe bedeutet",
+    "label": "Ein Label"
+  },
+  "importSystems": {
+    "title": "Systeme importieren",
+    "intro": "Füge Zeilen ein oder öffne eine CSV- oder tabulatorgetrennte Datei mit Kopfzeile. Spalten: group, system, signature, sig-type, name, to-system, from-type, to-type, size, mass-remaining, life-remaining. Nur system ist nötig. Systeme, die diese Karte schon hat, bleiben wie sie sind; nur Fehlendes wird ergänzt.",
+    "paste": "Zeilen",
+    "openFile": "Datei öffnen…",
+    "meaningHint": {
+      "map": "Die Gruppe ist nur eine Notiz: Es passiert nichts damit.",
+      "chain": "Jede Gruppe, deren Löcher einen Pfad bilden, wird als Kette mit dem Gruppennamen gespeichert.",
+      "label": "Jede Gruppe kommt als eigenes Text-Label an ihre Systeme (bis zu drei pro System)."
+    },
+    "noHeader": "Keine Kopfzeile mit einer Spalte \"system\".",
+    "lookupFailed": "Die Systemnamen konnten nicht nachgeschlagen werden. Versuche es erneut.",
+    "checking": "Systemnamen werden geprüft…",
+    "summary": "Bereit: {{good}} Zeilen. Wegen Problemen ausgelassen: {{bad}}.",
+    "col": {
+      "system": "System",
+      "signature": "Signatur",
+      "toSystem": "Nach System",
+      "check": "Prüfung"
+    },
+    "rowOk": "OK",
+    "error": {
+      "noSystem": "Kein System.",
+      "unknownSystem": "Kein EVE-System.",
+      "badSignature": "Die Signatur muss wie ABC-123 aussehen.",
+      "badSigType": "Unbekannter Signaturtyp.",
+      "whOnly": "Loch-Angaben bei einer Signatur, die kein Wurmloch ist.",
+      "unknownToSystem": "Das Zielsystem ist kein EVE-System.",
+      "sameSystem": "Ein Loch kann nicht in sein eigenes System führen.",
+      "badType": "Kein Wurmlochtyp.",
+      "bothK162": "Beide Enden können nicht K162 sein.",
+      "badSize": "Größe muss S, M, L oder XL sein.",
+      "sizeMismatch": "Diese Größe passt nicht zum Lochtyp.",
+      "badMass": "Masse muss 100, 50 oder 10 sein.",
+      "badLife": "Lebensdauer muss 48, 24, 4, 1 oder 0 sein."
+    },
+    "notPaths": "Nicht als Ketten gespeichert, weil ihre Löcher keinen Pfad bilden: {{groups}}",
+    "import": "Importieren ({{count}})",
+    "importing": "Wird importiert…",
+    "done": "Importiert. Neue Systeme: {{systems}}, Verbindungen: {{connections}}, Signaturen: {{signatures}}, Labels: {{labels}}, Ketten: {{chains}}.",
+    "failed": "Die Systeme konnten nicht importiert werden.",
+    "fileTooBig": "Die Datei ist zu groß (höchstens 2 MB).",
+    "fileFailed": "Die Datei konnte nicht gelesen werden."
+  },
+  "chainNumber": {
+    "toggle": "Kette ab Home nummerieren (L+1)",
+    "hint": "Jedes System bekommt beim ersten Wurmlochsprung hinein eine Nummer: 1, 2, 3 ab Home, 51, 52 ab 5 und so weiter. Loch-Lesezeichen beginnen mit der Nummer ihres Ziels und sind in EVE so nach der Kette sortiert. Eine Nummer gehört ihrem System, solange es auf der Karte ist; ist das System weg, ist die Nummer für das nächste Loch frei.",
+    "set": "Kettennummer setzen…",
+    "setTitle": "Kettennummer",
+    "setMessage": "Kettennummer für {{name}}. Die Nummern darunter ändern sich mit (aus 7 wird 3, aus 71 wird 31). Leer lassen, um sie und die Nummern darunter zu entfernen.",
+    "invalid": "Eine Kettennummer besteht nur aus Ziffern, etwa 51, mit einem Punkt vor jedem Teil über 9, etwa 5.10.",
+    "inUse": "{{label}} ist auf dieser Karte schon vergeben, oder eine Nummer darunter.",
+    "beneathOwn": "{{label}} würde {{from}} unter sich selbst setzen: Jede Ziffer ist ein Loch weiter von Home, also ist {{label}} ein Loch aus {{from}}.",
+    "saveFailed": "Die Kettennummer konnte nicht gespeichert werden."
+  },
+  "usage": {
+    "title": "Nexum-Nutzung",
+    "subtitle": "Monatlich aktive Nutzer auf eve-nexum.com und auf selbst gehosteten Nexum-Installationen.",
+    "updated": "Aktualisiert {{time}}",
+    "loading": "Wird geladen...",
+    "failed": "Die Nutzungszahlen konnten nicht geladen werden.",
+    "notFound": "Dieser Link wurde deaktiviert oder existiert nicht.",
+    "kpi": {
+      "total": "Aktive Nutzer, letzte 30 Tage",
+      "live": "eve-nexum.com",
+      "liveGaNote": "Google Analytics",
+      "liveSignedInNote": "Angemeldete Piloten",
+      "selfHosted": "Selbst gehostet",
+      "installs": "Installationen: {{count}}",
+      "desktop": "Desktop-App",
+      "desktopNote": "Piloten, letzte 30 Tage"
+    },
+    "chart": {
+      "title": "Monatlich aktive Nutzer"
+    },
+    "table": {
+      "month": "Monat",
+      "live": "eve-nexum.com (Analytics)",
+      "signedIn": "eve-nexum.com (angemeldet)",
+      "selfHosted": "Selbst gehostet",
+      "installs": "Installationen",
+      "total": "Gesamt"
+    },
+    "breakdown": {
+      "title": "Installationen",
+      "modes": "Servermodus",
+      "versions": "Versionen",
+      "languages": "Sprachen (aktive Piloten)",
+      "features": "Genutzte Funktionen"
+    },
+    "modes": {
+      "solo": "Solo",
+      "corp": "Corp",
+      "alliance": "Allianz"
+    },
+    "features": {
+      "chainNumbering": "Karten mit Kettennummern (L+1)",
+      "autoRemove": "Karten mit automatischem Entfernen",
+      "crossMapSync": "Karten mit kartenübergreifender Synchronisierung",
+      "discord": "Organisationen mit Discord-Benachrichtigungen"
+    },
+    "notes": {
+      "title": "Wie gezählt wird",
+      "live": "eve-nexum.com: aktive Nutzer laut Google Analytics. Angemeldete Piloten sind Charaktere, die die Seite in den letzten 30 Tagen genutzt haben.",
+      "selfHosted": "Selbst gehostet: Jede Installation sendet täglich anonym die Zahl der in den letzten 30 Tagen aktiven Piloten; für einen Monat zählt der letzte Wert jeder Installation in diesem Monat. Installationen werden addiert, ein Pilot auf zwei Installationen zählt also doppelt.",
+      "noGa": "Google Analytics ist nicht verbunden, daher zeigt eve-nexum.com angemeldete Piloten.",
+      "old": "Installationen mit einer Version, die zu alt ist, um Zahlen zu senden, daher nicht enthalten: {{count}}."
+    },
+    "share": {
+      "title": "Teilbarer Link",
+      "hint": "Jeder mit dem Link kann diese Seite ohne Anmeldung sehen. Ein neuer Link deaktiviert den alten.",
+      "create": "Link erstellen",
+      "replace": "Neuen Link erstellen",
+      "remove": "Link deaktivieren",
+      "copy": "Kopieren",
+      "copied": "Link kopiert",
+      "active": "Ein Link ist aktiv (erstellt {{time}}). Er wird nur beim Erstellen angezeigt; erstelle bei Bedarf einen neuen.",
+      "none": "Noch kein Link."
+    }
+  },
+  "useful": {
+    "hint": "Tippe, um nur passende Gruppen, Systeme oder Strukturen zu zeigen. Entfernungen gelten ab deinem Routenstart.",
+    "chooseGroups": "Gruppen wählen",
+    "chooseGroupsHint": "Wähle, welche Gruppen dieses Panel zeigt. Ziehe eine Gruppe am Griff, um sie umzusortieren.",
+    "allHidden": "Alle Gruppen sind ausgeblendet. Blende über das Zahnrad welche ein.",
+    "addToClosest": "Zu Nächste Systeme hinzufügen",
+    "removeFromClosest": "Aus Nächste Systeme entfernen",
+    "moreHere_one": "+{{count}} weitere hier",
+    "moreHere_other": "+{{count}} weitere hier",
+    "noStructureKind": "Keine Struktur deiner Corp ist von dieser Art.",
+    "structureKinds": {
+      "all": "Alle andockbaren",
+      "citadel": "Zitadellen",
+      "engineering": "Engineering Complexes",
+      "refinery": "Raffinerien"
+    },
+    "filter": "Filtern...",
+    "noMatch": "Keine Treffer.",
+    "regionVia": "Nächstes System: {{system}}"
+  },
+  "pilots": {
+    "feed": "Intel-Kanäle",
+    "pasteLocal": "Local einfügen",
+    "mapFilter": "Sichtungen anzeigen von",
+    "allMaps": "Alle Karten",
+    "pastePlaceholder": "Die Mitgliederliste aus Local hier einfügen",
+    "recordsIn": "Alle darin werden als in {{system}} gesehen gespeichert.",
+    "pickSystem": "Wähle zuerst ein System auf der Karte: Dort werden die Piloten gespeichert.",
+    "cantRecord": "Du kannst diese Karte ansehen, aber nichts hinzufügen, daher kann hier nichts gespeichert werden.",
+    "check": "Prüfen",
+    "notLocal": "Das ist keine Local-Mitgliederliste. Kopiere die Namen aus der Mitgliederliste des Local-Chats.",
+    "inLocal": "Local in {{system}}: {{count}}",
+    "seenElsewhere_one": "In {{count}} anderen System gesehen",
+    "seenElsewhere_other": "In {{count}} anderen Systemen gesehen",
+    "lastSeen": "Zuletzt in {{system}} gesehen, {{ago}}",
+    "notSeen": "In den letzten 30 Tagen nicht gesehen",
+    "sightings_one": "{{count}} Sichtung",
+    "sightings_other": "{{count}} Sichtungen",
+    "unknown_one": "{{count}} Name wurde nicht gefunden (Tippfehler oder gelöschter Charakter).",
+    "unknown_other": "{{count}} Namen wurden nicht gefunden (Tippfehler oder gelöschte Charaktere).",
+    "watched": "Beobachtete Piloten ({{count}})",
+    "watchedEmpty": "Markiere einen Piloten in einem Local-Paste mit dem Stern oder füge ihn per Name hinzu, um zu sehen, wo er war.",
+    "showHeat": "Auf der Karte zeigen, wo {{name}} gesehen wurde",
+    "hideHeat": "{{name}} von der Karte ausblenden",
+    "fromLocal": "Local",
+    "fromIntel": "Intel",
+    "addPlaceholder": "Pilot per Name hinzufügen",
+    "add": "Hinzufügen",
+    "noSuchPilot": "Es gibt keinen Piloten namens {{name}}.",
+    "watch": "Diesen Piloten beobachten",
+    "unwatch": "Nicht mehr beobachten",
+    "heatShowing": "Zeigt {{name}}",
+    "heatPick": "Wähle einen Piloten im Intel-Panel",
+    "markOnMap": "Auf Karte markieren",
+    "markOnMapHint": "Jedes System markieren, in dem ein beobachteter Pilot gesehen wurde",
+    "seenHere": "Hier gesehene beobachtete Piloten: {{list}}",
+    "suggestions": "Auf deinen Karten gesehene Piloten"
   }
 }

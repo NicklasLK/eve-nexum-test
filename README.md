@@ -153,7 +153,7 @@ Open <http://localhost> and click **Log in with EVE Online**. That's it.
 - **Inbound K162 alert** — when a signature's wormhole type is set to K162 anywhere on the map, a toast + browser notification + distinct audio ping fire immediately. K162 means "the other side opened this hole", so it's a strong intel signal that something just connected into your chain.
 - **Configurable notifications** — a **Notifications** sidebar section lets you choose, per event (inbound K162, proximity threats, watchlist matches), whether it fires a desktop notification and/or a sound — each independently toggled. Defaults preserve the behaviour above (K162 and proximity on both channels; the watchlist keeps its chime and can opt into a desktop notification). Settings sync across your devices.
 - **Discord notifications** — push corp chain intel to a Discord channel so alerts land even when nobody's watching the tab. Fires server-side on an inbound K162 and on a new wormhole connection, scoped to corp maps and configured per corp via a webhook URL (`DISCORD_WEBHOOK_URL`). Admins can narrow which regions and maps notify from the **Discord** tab in the admin panel. Best-effort and rate-limit-aware; bulk operations like region seeding never spam the channel. See [Discord notifications](#discord-notifications).
-- **Voice announcements** *(experimental)* — an optional on-device announcer speaks live intel aloud so you don't have to watch the sidebar: a character or alt logging in / out, incursions or lawless (low/null-sec) systems entering your proximity threshold, recent kills in range, and a new chain saved by another viewer. The text-to-speech runs **entirely in your browser** — no server round-trip, nothing sent off-instance, works offline once the voice model is cached — and generation runs off the UI thread so it never janks the map. English-only, on by default with independent per-event toggles and a pick-and-preview voice (US/UK). Configured in the **Announcer** sidebar section.
+- **Voice announcements** *(experimental)* — an optional on-device announcer speaks live intel aloud so you don't have to watch the sidebar: a character or alt logging in / out, incursions or lawless (low/null-sec) systems entering your proximity threshold, recent kills in range, and a new chain saved by another viewer. The text-to-speech runs **entirely in your browser** — no server round-trip, nothing sent off-instance, works offline once the voice model is cached — and generation runs off the UI thread so it never janks the map. English-only and **off until you turn it on** (asked once, with the one-time voice download size shown; ~110 MB at the default `q8`), with independent per-event toggles and a pick-and-preview voice (US/UK). Configured in the **Announcer** sidebar section.
 - **Chain exit summary** — sidebar widget that counts every K-space exit currently on the map by security class (HS / LS / NS) as coloured chips, and pinpoints the nearest gate route to Jita ("Nearest Jita: 7j via Amarr") so loot runs and logistics planning don't need a manual route check.
 - **Route planner** — server-side BFS over stargates + your live chain, so a route through a wormhole hop is a single click.
 - **Jump-drive range overlay** — pick a staging system (search any low/null system by name, or right-click one on the map) and Nexum highlights every low/null system within jump range of it, colour-banded by ship class (Black Ops, Carrier, Super, Jump Freighter) at your Jump Drive Calibration level; a sidebar list gives the full reachable set with light-year distances and the map dims everything out of range so the reachable cluster stands out. Connections can also be tagged **Cyno Jump** (purple dotted, "CJ") to record a bridged route, auto-annotated with the star-to-star distance and which classes can make it — especially handy for black-ops staging. Needs 3D system coordinates in the SDE tables (`solar_systems.pos_x/y/z`, populated by `setup-db` or `scripts/backfill-coords.ts` — see [Installation](#installation)).
@@ -348,6 +348,7 @@ Edit `.env` and fill in the required values:
 | `SIG_MAX_AGE_DAYS` | Optional | Stale-signature cleanup window (days). An hourly sweep removes, on every map and for every signature type, any signature not seen for this long — "seen" means created, edited, or matched by a paste, so a site still in the scan results keeps renewing itself. Default `7`. Set to `0` to disable. |
 | `ACCESS_REVALIDATE_MINUTES` | Optional | Cadence (minutes) of the login-access re-validation sweep, which logs out any live session the access gate no longer permits — e.g. a pilot who dropped below the auto-admit standing or left an admitted corp. Restricted deployments only. Default `60`. Set to `0` to disable the periodic sweep (an admin settings change still evicts immediately). |
 | `DISCORD_WEBHOOK_URL` | Optional | Discord webhook(s) for corp-intel notifications (inbound K162, new connections). One URL fires for **every** corp map; for multi-corp deployments use `corpId=URL` pairs (comma-separated) to route each corp to its own channel — e.g. `98000001=https://discord.com/api/webhooks/…,98000002=https://discord.com/api/webhooks/…`. Personal maps never notify. Leave unset to disable. Which regions/maps actually notify is then filtered per corp in the admin **Discord** tab. See [Discord notifications](#discord-notifications). |
+| `SSO_SCOPES_MODE`, `SSO_OPTIONAL_GROUPS` | Not used | The original project's way of letting pilots pick which scope groups a login asks for. **Ignored on this fork**, which tiers scopes instead: every login asks for the five member scopes and an admin assigns extras per character (see [EVE developer app scopes](#eve-developer-app-scopes)). |
 
 #### EVE developer app scopes
 
@@ -372,11 +373,13 @@ When registering your application at [developers.eveonline.com](https://develope
 | Set | Scopes | Purpose |
 |---|---|---|
 | Corp structures | `esi-corporations.read_structures.v1`, `esi-characters.read_corporation_roles.v1` | List the **corporation's** Upwell structures for use as jump-planner endpoints. Only succeeds for a character with the in-game **Station Manager** or **Director** role; the sync no-ops for anyone else. Any corp member can then read the structures a role-holder pulled. (Ansiblex jump bridges use their own *structure reader* token — see Admin → Jump bridges.) |
-| Standings | `esi-characters.read_contacts.v1`, `esi-corporations.read_contacts.v1`, `esi-alliances.read_contacts.v1` | Personal, corp (**Contact Manager** role) and alliance (executor corp) contact lists, used to colour-tag hostile / friendly entities in the Standings card, Killboard, Sov holder and map node halos. Corp and alliance reads are gracefully skipped when the role is missing. |
-| In-game windows | `esi-ui.open_window.v1` | Open windows in the EVE client — the admin **invite mail** button. |
+| Standings | `esi-characters.read_contacts.v1`, `esi-corporations.read_contacts.v1`, `esi-alliances.read_contacts.v1` | Personal, corp and alliance contact lists, used to colour-tag hostile / friendly entities in the Standings card, Killboard, Sov holder and map node halos. Any member can read their corp's and alliance's list (ESI needs no in-game role for it), so one character holding this extra keeps the shared lists up to date for the whole corp / alliance; standings-based access only ever reads the deployment's configured corp or alliance. |
+| In-game windows | `esi-ui.open_window.v1` | Open windows in the EVE client — the admin **invite mail** button. An admin who lacks it is offered **Allow** on the access page, which assigns this extra to their own character and re-authorises it. |
 | Fleet | `esi-fleets.read_fleet.v1` | Read the character's current fleet composition (members + their solar systems) so fleet-mates show up as purple dots on the map. Member-list reads require the character to be the **fleet boss**. |
 
 **Opt-in**
+
+Nexum no longer asks for `esi-corporations.read_corporation_membership.v1` (nothing ever used it). You can leave it enabled on your application or remove it; asking for fewer scopes than the application has never breaks a login.
 
 | Scope | Purpose |
 |---|---|
@@ -943,7 +946,7 @@ Each tab is also reachable at its own hash route (`#/admin/maps`, `#/admin/audit
 
 ## Analytics & telemetry
 
-**By default a self-hosted Nexum reports to no one.** No analytics, no tracking, no phone-home. Both of the following are off until *you* turn them on, and neither sends any user, character, or map data.
+Frontend analytics are off unless you set them up. The server's anonymous deployment ping is **on by default** and one setting turns it off. Neither sends any character, corp or map data.
 
 ### Frontend analytics (Google Tag Manager) — off by default
 
@@ -958,15 +961,17 @@ docker compose build web && docker compose up -d
 
 Only ever use a container ID you own. The ID is inlined at build time, so a rebuild is required to change it.
 
-### Deployment telemetry (version ping) — opt-in
+### Deployment telemetry (anonymous ping) — opt-in
 
-So the project can gauge how many people self-host, which versions are live, and roughly how much they're used, the server can send a tiny **opt-in** ping. It is **off by default**, and when enabled it sends, once a day:
+So the project can see how many people use Nexum, self-hosted installs included, the server can send a small anonymous ping. On this fork it is **off by default** (the original project turned it on by default in v6). When enabled, once a day it sends:
 
-- the app **version** (e.g. `0.1.0`)
+- the app **version** (e.g. `6.4.0`)
 - a **random per-instance id** (generated once, stored locally), so repeat pings count as one install
-- two **aggregate counts**: the number of **maps** and the number of **users** on the install
+- **aggregate counts**: maps, users, users active in the last day / week / month, accounts active in the last month, maps used in the last month, users of the desktop app, whether the server runs solo / corp / alliance, how many maps use each optional feature, and how many users use each language
 
-That's the entire payload. The counts are plain totals — it contains **no** character names, corp IDs, map contents, per-user detail, or settings, and the receiver **does not store your IP**. There are two ways to opt in:
+That's the entire payload. Everything is a plain total: **no** character, corp or map names or ids, no map contents, no per-user detail, and the receiver **does not store your IP**.
+
+There are two ways to opt in:
 
 ```bash
 # 1. the flag — sends to the project's default collector

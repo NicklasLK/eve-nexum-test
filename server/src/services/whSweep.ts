@@ -1,8 +1,10 @@
 import { db } from '../db.js';
+import { clearExpiredReservations } from './chainNumber.js';
 import { config } from '../config.js';
 import { createLogger } from '../utils/logger.js';
 import { publishToMap } from './mapEvents.js';
-import { whLifetimeHours } from '../data/whLifetimes.js';
+import { whLifetimeHours, effectiveExpiryMs, MAX_WH_LIFETIME_HOURS } from '../data/whLifetimes.js';
+import { linksLeftOrphaned, type DeletedSig, type LinkRow } from './mapWrite.js';
 import { applyCollapseAction, parseCollapseAction, publishCollapse, type CollapseResult } from './deadConnections.js';
 
 const log = createLogger('whSweep');
@@ -24,29 +26,34 @@ interface CandidateRow {
 }
 
 interface SysRow  { id: string; name: string; systemClass: string }
-interface ConnRow { id: string; sourceId: string; targetId: string; type: string | null; connectionType: string; broken: boolean }
+interface ConnRow {
+  id: string; sourceId: string; targetId: string; type: string | null; connectionType: string; broken: boolean;
+  sourceSigId: string | null; targetSigId: string | null;
+}
 interface SigRow  { systemId: string; whType: string; whLeadsTo: string }
 
 /**
- * Does any sig on either endpoint of `conn` back it — i.e. point at the
- * opposite system by class or name? Mirrors the client's heuristic in
- * utils/whAutoDetect.ts so live edits and the sweep agree on what "backs" a
- * connection.
+ * Is `conn` still tied to a sig that survived the sweep, on either end — its
+ * backing signature, or a sig pinned to the opposite system by name? Same rule
+ * as the delete path (linksLeftOrphaned).
+ *
+ * A sig that only leads to the opposite system's CLASS doesn't count: that's a
+ * different hole. The far end's own H296 -> C5 static kept a dead link between
+ * two C5s live.
  */
 function isBacked(
   conn: ConnRow,
   sigsBySystem: Map<string, SigRow[]>,
   systemsById: Map<string, SysRow>,
+  gone: ReadonlySet<string>,
 ): boolean {
+  if (conn.sourceSigId && !gone.has(conn.sourceSigId)) return true;
+  if (conn.targetSigId && !gone.has(conn.targetSigId)) return true;
   for (const [near, far] of [[conn.sourceId, conn.targetId], [conn.targetId, conn.sourceId]] as const) {
-    const other = systemsById.get(far);
-    if (!other) continue;
-    const oc = other.systemClass.toUpperCase();
-    const on = (other.name ?? '').toUpperCase();
+    const on = (systemsById.get(far)?.name ?? '').toUpperCase();
+    if (!on) continue;
     for (const sig of sigsBySystem.get(near) ?? []) {
-      if (!sig.whType || !sig.whLeadsTo) continue;
-      const target = sig.whLeadsTo.toUpperCase();
-      if (target === oc || target === on) return true;
+      if (sig.whType && sig.whLeadsTo.toUpperCase() === on) return true;
     }
   }
   return false;
@@ -104,9 +111,12 @@ async function sweepMap(mapId: string, expired: CandidateRow[]): Promise<void> {
     // are serialised by node-pg anyway and the parallel form is deprecated (pg@9).
     const sysRes = await client.query<SysRow>(
       `SELECT id, name, system_class AS "systemClass" FROM map_systems WHERE map_id = $1`, [mapId]);
+    // Read before the delete: the signature ids are ON DELETE SET NULL, so
+    // afterwards we couldn't tell which links the aged sigs were backing.
     const connRes = await client.query<ConnRow>(
       `SELECT id, source_id AS "sourceId", target_id AS "targetId", wh_type AS "type",
-              connection_type AS "connectionType", broken
+              connection_type AS "connectionType", broken,
+              source_signature_id AS "sourceSigId", target_signature_id AS "targetSigId"
          FROM map_connections WHERE map_id = $1`, [mapId]);
 
     await client.query(`DELETE FROM map_signatures WHERE id = ANY($1::uuid[])`, [expiredIds]);
@@ -125,13 +135,43 @@ async function sweepMap(mapId: string, expired: CandidateRow[]): Promise<void> {
       if (list) list.push(sig); else sigsBySystem.set(sig.systemId, [sig]);
     }
 
+    // Every sig left in the systems that lost one, typed or not: a sig pinned
+    // to a system by name still holds that link open.
+    const affected = [...new Set(expired.map((e) => e.systemId))];
+    const leftRes = await client.query<DeletedSig & { systemId: string }>(
+      `SELECT system_id AS "systemId", sig_id AS "sigId", name,
+              COALESCE(wh_type, '') AS "whType", COALESCE(wh_leads_to, '') AS "whLeadsTo"
+         FROM map_signatures WHERE system_id = ANY($1::uuid[])`, [affected]);
+
+    const goneIds = new Set(expiredIds);
     // An already-broken hole is left alone when the action is to break it (no-op)
     // but is fair game for the deleting actions — its aged-out sig is the same
     // max-life signal whichever heuristic quarantined it first.
-    deadIds = connRes.rows
-      .filter((c) => c.connectionType === 'standard' && (!c.broken || action !== 'break'))
-      .filter((c) => wasBackedByDeleted(c, expired, systemsById))
-      .filter((c) => !isBacked(c, sigsBySystem, systemsById))
+    const live = connRes.rows.filter((c) => c.connectionType === 'standard' && (!c.broken || action !== 'break'));
+    // The type match alone missed untyped links: a hole whose code never made
+    // it onto the line kept showing live after its sig was swept. So also use
+    // the delete path's rules, which follow the link's own backing signature
+    // and a leads-to naming the far system.
+    const orphaned = new Set(live.filter((c) => wasBackedByDeleted(c, expired, systemsById)).map((c) => c.id));
+    for (const sysId of affected) {
+      const links: LinkRow[] = [];
+      for (const c of live) {
+        if (c.sourceId !== sysId && c.targetId !== sysId) continue;
+        const other = systemsById.get(c.sourceId === sysId ? c.targetId : c.sourceId);
+        links.push({ id: c.id, sourceId: c.sourceId, type: c.type, sourceSigId: c.sourceSigId, targetSigId: c.targetSigId,
+                     otherName: other?.name ?? '', otherClass: other?.systemClass ?? '' });
+      }
+      if (!links.length) continue;
+      const left = leftRes.rows.filter((r) => r.systemId === sysId);
+      for (const d of expired) {
+        if (d.systemId !== sysId) continue;
+        const gone: DeletedSig = { sigId: '', name: '', whType: d.whType ?? '', whLeadsTo: d.whLeadsTo ?? '' };
+        for (const id of linksLeftOrphaned(sysId, d.id, gone, links, left, goneIds)) orphaned.add(id);
+      }
+    }
+    deadIds = live
+      .filter((c) => orphaned.has(c.id))
+      .filter((c) => !isBacked(c, sigsBySystem, systemsById, goneIds))
       .map((c) => c.id);
 
     result = await applyCollapseAction(client, mapId, deadIds, action);
@@ -171,23 +211,35 @@ async function sweepMap(mapId: string, expired: CandidateRow[]): Promise<void> {
  * severed link can still be restored (which clears broken_at and resets the
  * clock).
  */
-async function removeStaleBrokenConnections(): Promise<void> {
+export async function removeStaleBrokenConnections(): Promise<void> {
   const hours = config.brokenConnRemoveHours;
   if (hours <= 0) return;
 
   let rows: Array<{ id: string; mapId: string }>;
   try {
-    const res = await db.query<{ id: string; mapId: string }>(
-      `DELETE FROM map_connections c
-        USING maps m
-        WHERE m.id = c.map_id
-          AND m.lazy_remove_wormholes = TRUE
+    const { rows: due } = await db.query<{
+      id: string; mapId: string; whType: string | null; eolAt: Date | null;
+      lifetimeExpiresAt: Date | null; createdAt: Date; graceHours: number;
+    }>(
+      `SELECT c.id, c.map_id AS "mapId", c.wh_type AS "whType", c.eol_at AS "eolAt",
+              c.lifetime_expires_at AS "lifetimeExpiresAt", c.created_at AS "createdAt",
+              m.collapse_grace_hours AS "graceHours"
+         FROM map_connections c JOIN maps m ON m.id = c.map_id
+        WHERE m.lazy_remove_wormholes = TRUE
           AND c.broken = TRUE
           AND c.broken_at IS NOT NULL
-          AND c.broken_at < NOW() - ($1 || ' hours')::interval
-        RETURNING c.id, c.map_id AS "mapId"`,
+          AND c.broken_at < NOW() - ($1 || ' hours')::interval`,
       [String(hours)],
     );
+    // One with no lifetime of its own may be a 48h hole that's still open, so
+    // it waits for the ceiling (it stays greyed out meanwhile).
+    const now = Date.now();
+    const ids = due.filter((c) => effectiveExpiryMs(c) !== null
+      || now - new Date(c.createdAt).getTime() > (MAX_WH_LIFETIME_HOURS + c.graceHours) * 3_600_000).map((c) => c.id);
+    if (ids.length === 0) return;
+    const res = await db.query<{ id: string; mapId: string }>(
+      `DELETE FROM map_connections WHERE id = ANY($1::uuid[]) AND broken = TRUE
+       RETURNING id, map_id AS "mapId"`, [ids]);
     rows = res.rows;
   } catch (err) {
     log.warn(`broken-connection cleanup failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -244,8 +296,9 @@ export async function sweepAll(): Promise<void> {
   const now = Date.now();
   const byMap = new Map<string, CandidateRow[]>();
   for (const r of rows) {
-    const maxH = whLifetimeHours(r.whType);
-    if (maxH === null) continue; // unknown code → never auto-remove
+    // A wormhole sig with no type (or a code we don't know) still dies: it gets
+    // the longest life any hole has, so it's never removed early.
+    const maxH = whLifetimeHours(r.whType) ?? MAX_WH_LIFETIME_HOURS;
     const ageH = (now - new Date(r.createdAt).getTime()) / 3_600_000;
     // Same per-map grace buffer the connection-lifetime collapse uses, so a
     // hole's sig and its connection are removed together (~max life + grace)
@@ -330,6 +383,8 @@ export function startWhSweeper(): void {
       await sweepAll();
       await quarantineOrphans();
       await removeStaleBrokenConnections();
+      // Chain numbers reserved on holes nobody jumped within 48 hours.
+      await clearExpiredReservations().catch((err) => log.warn(`reservation sweep failed: ${(err as Error).message}`));
     })();
   };
   setTimeout(tick, 60_000);

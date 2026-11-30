@@ -109,6 +109,9 @@ export interface MapSystem {
   intel?: SystemIntel | null;
   isHome: boolean;
   locked: boolean;
+  /** Keep: the cleanup actions (Remove orphans / stranded) leave it alone.
+   *  Any editor can set it; lighter than locked (it can still be moved). */
+  keep?: boolean;
   notes: string;
   /** Applied predefined label ids (subset of a,b,c,1,2,3) — coloured pills
    *  above the node. */
@@ -118,6 +121,9 @@ export interface MapSystem {
   /** Single-character quick tag (A-Z / 0-9), shown as a badge before the name.
    *  null/undefined = untagged. */
   tag?: string | null;
+  /** Chain number ("L+1") when the map numbers its chain: the system's path
+   *  from home, e.g. 5162. utils/chainNumber.ts. */
+  chainLabel?: string | null;
   lastActivityAt: string; // ISO timestamp, updated when system or its sigs are touched
 }
 
@@ -141,6 +147,12 @@ export interface Signature {
    *  See utils/whState.ts. */
   massStatus: MassStatus | '';
   timeStatus: TimeStatus | '';
+  /** The hole's size as read off show-info before jumping it, '' when not
+   *  noted. Staging, like mass/life: the connection's size takes over. */
+  whSize?: ConnectionSize | '';
+  /** A chain number reserved on this hole before anyone jumped it (L+1): the
+   *  system it leads to takes it when jumped. Null when none, or expired. */
+  chainLabel?: string | null;
   createdAt: string;
   updatedAt: string;
   /** Who scanned it. Null for rows created before attribution existed, and for
@@ -289,6 +301,9 @@ export interface WormholeMap {
    *  bookmarkFormat (which is wormhole-only). Null/absent = each user falls back
    *  to their own nexum.sig.siteBookmarkFormat. */
   siteBookmarkFormat?: string | null;
+  /** Number the chain from home ("L+1"): systems get a number on the first
+   *  jump in, and hole bookmarks start with it. utils/chainNumber.ts. */
+  chainNumbering?: boolean;
   /** Present when the map has an active or expired share link. The token
    *  itself is in shareToken; shareExpiresAt is the cutoff. The owner UI
    *  treats an expired token as "no link" — regenerate to share again.

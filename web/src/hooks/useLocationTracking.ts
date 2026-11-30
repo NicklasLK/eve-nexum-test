@@ -1,13 +1,14 @@
 import { useEffect, useRef } from 'react';
 import { useMapStore, getPlacementCell, registerPlacementFix } from '../store/mapStore';
-import { useCharacterLocation, useCharacterLocationCheckedAt } from './useCharacterLocation';
-import { useCanEdit, useCanRecordMovement } from './useCanEdit';
+import { useCharacterLocation, useCharacterLocationCheckedAt, useCharacterLocationOwner } from './useCharacterLocation';
+import { useCanEdit, useCanTrackJumps } from './useCanEdit';
 import { useAuth } from '../context/AuthContext';
 import { readUserSetting } from './useUserSetting';
 import { pickHandles } from '../components/map/edgeUtils';
 import { maybeConfirmWhJump } from './whJumpConfirm';
 import { prefetchStargateNeighbors, isDefiniteWormholeHop } from '../utils/stargateAdjacency';
 import { recordConnectionJump } from '../utils/recordConnectionJump';
+import { requestChainNumber } from '../utils/chainNumber';
 import type { SystemClass, WormholeEffect } from '../types';
 
 interface Box { position: { x: number; y: number } }
@@ -67,12 +68,31 @@ export function cloneJumpedBetween(dockedBefore: boolean, dockedNow: boolean): b
   return dockedBefore && dockedNow;
 }
 
+/**
+ * The pod-death check for a pilot whose ship nexum can't see (they didn't allow
+ * the Ship scope, so arrivedInPod above has no hull to compare).
+ *
+ * A pod death always ends DOCKED at your medical clone. Going from in space to
+ * docked in another system between two readings can't be flown: you would have
+ * to jump, warp to a station or citadel and dock inside one poll. So treat it
+ * like a clone jump: record the system, draw no connection.
+ *
+ * Only used when the ship is unknown, so a pilot who allows Ship keeps exactly
+ * the old behaviour. Blind spot (shared with the hull check when you board a
+ * new ship first): respawning and undocking before the next reading. Its own
+ * false alarm, jumping then docking inside one poll, loses a link, never
+ * invents one.
+ */
+export function respawnedDocked(shipKnown: boolean, dockedBefore: boolean, dockedNow: boolean): boolean {
+  return !shipKnown && !dockedBefore && dockedNow;
+}
+
 // Snap-grid size — must match MapCanvas's snapGrid ([20,20]) and mapStore's GRID.
 const GRID = 20;
-// Auto-placed systems always sit a consistent 3 grid squares clear of the
+// Auto-placed systems always sit a consistent 4 grid squares clear of the
 // system they're placed next to — rather than a node-width-dependent gap that
 // drifted as the uniform-size max grew.
-export const PLACEMENT_GAP = 3 * GRID;
+export const PLACEMENT_GAP = 4 * GRID;
 const ceilToGrid  = (n: number) => Math.ceil(n / GRID) * GRID;
 const roundToGrid = (n: number) => Math.round(n / GRID) * GRID;
 
@@ -100,6 +120,38 @@ const OFFSETS_BY_DIR: Record<PlacementDirection, [number, number][]> = {
   west:  [[-1, 0], [0, -1], [1, 0], [0, 1], [-1, -1], [1, -1], [1, 1], [-1, 1]],
   north: [[0, -1], [1, 0], [0, 1], [-1, 0], [1, -1], [1, 1], [-1, 1], [-1, -1]],
 };
+// How the slots are tried. 'clockwise' rings round the source (above).
+// 'flower' (experimental) fans out into the next column in the preferred
+// direction: level with the source first, then one row to one side (above,
+// for east), one to the other, two each way and so on, so a system's
+// branches line up in a column like a tree.
+export type PlacementPattern = 'clockwise' | 'flower';
+export const PLACEMENT_PATTERN_KEY = 'nexum.map.placementPattern';
+export const normalizePlacementPattern = (v: string | null | undefined): PlacementPattern =>
+  v === 'flower' ? 'flower' : 'clockwise';
+export const readPlacementPattern = (): PlacementPattern =>
+  normalizePlacementPattern(readUserSetting<string>(PLACEMENT_PATTERN_KEY, 'clockwise'));
+
+const FLOWER_COLUMNS = 3;  // columns out from the source before giving up
+const FLOWER_SPREAD  = 8;  // rows each side of level within a column
+
+/** Flower slots in step units: column k out in `direction`, then level,
+ *  side A, side B, alternating outwards. Side A is a quarter turn
+ *  anticlockwise from the direction (east -> above, south -> right). */
+export function flowerOffsets(direction: PlacementDirection): [number, number][] {
+  const [fx, fy] = FALLBACK_BY_DIR[direction];
+  const [ax, ay] = [fy, -fx];
+  const out: [number, number][] = [];
+  for (let k = 1; k <= FLOWER_COLUMNS; k++) {
+    out.push([fx * k, fy * k]);
+    for (let j = 1; j <= FLOWER_SPREAD; j++) {
+      out.push([fx * k + ax * j, fy * k + ay * j]);
+      out.push([fx * k - ax * j, fy * k - ay * j]);
+    }
+  }
+  return out;
+}
+
 // Dense-map fallback: a single step in the preferred direction.
 const FALLBACK_BY_DIR: Record<PlacementDirection, [number, number]> = {
   east: [1, 0], south: [0, 1], west: [-1, 0], north: [0, -1],
@@ -118,6 +170,7 @@ export function findFreePosition(
   gap: number,
   direction: PlacementDirection,
   snap: boolean,
+  pattern: PlacementPattern = 'clockwise',
 ): { x: number; y: number } {
   // When snap-to-grid is on and the source isn't grid-aligned, `place()` rounds
   // each candidate up to GRID/2 toward its neighbours. The up/left cardinal
@@ -134,9 +187,15 @@ export function findFreePosition(
   // When snap-to-grid is on, the final position is rounded onto the grid too.
   const place = (x: number, y: number) =>
     snap ? { x: roundToGrid(x), y: roundToGrid(y) } : { x, y };
-  const offsets = OFFSETS_BY_DIR[direction];
   const stepX = ceilToGrid(w) + gap;
   const stepY = ceilToGrid(h) + gap;
+  if (pattern === 'flower') {
+    for (const [dx, dy] of flowerOffsets(direction)) {
+      const c = place(source.x + dx * stepX, source.y + dy * stepY);
+      if (!collides(c.x, c.y)) return c;
+    }
+  }
+  const offsets = OFFSETS_BY_DIR[direction];
   for (let ring = 1; ring <= 6; ring++) {
     for (const [dx, dy] of offsets) {
       const c = place(source.x + dx * ring * stepX, source.y + dy * ring * stepY);
@@ -249,7 +308,7 @@ export function applyJump(
       };
     }
     const direction = normalizePlacement(readUserSetting<string>('nexum.map.placement', 'east'));
-    const position = findFreePosition(source, map.systems, w, h, gap, direction, snapToGrid);
+    const position = findFreePosition(source, map.systems, w, h, gap, direction, snapToGrid, readPlacementPattern());
     mapSystemId = addSystem(system.name, system.systemClass as SystemClass, position, {
       eveSystemId: system.eveSystemId,
       effect:      system.effect as WormholeEffect,
@@ -302,6 +361,8 @@ export function applyJump(
   // connection's gate classification), record where the source's hole leads.
   // Holes already pinned to a system are filtered out inside whJumpConfirm.
   if (jumpConnId && prevMapSystemId) {
+    // Number the arrival first, so a bookmark copied for this jump can wait for it.
+    requestChainNumber(map.id, prevMapSystemId, mapSystemId, jumpConnId);
     void maybeConfirmWhJump({
       mapId:           map.id,
       fromMapSystemId: prevMapSystemId,
@@ -309,6 +370,7 @@ export function applyJump(
       toClass:         system.systemClass,
       toName:          system.name,
       connId:          jumpConnId,
+      toMapSystemId:   mapSystemId,
     });
     // Log this crossing for the jump log (wormhole connections only — the callback
     // itself gates on the connection's gate classification). Intel only.
@@ -396,6 +458,12 @@ export function applyTrackedJump(
  * this hook just runs map-mutation side-effects whenever the location data
  * advances and a map is active.
  */
+/** Whether a location read belongs to the character being followed. Not
+ *  before the first read, and not the previous character's lingering one. */
+export function isFollowedLocation(owner: number | null, followed: number | null): boolean {
+  return owner != null && owner === followed;
+}
+
 export function useLocationTracking(enabled: boolean) {
   const location = useCharacterLocation();
   // When the location was last READ successfully, not when it last changed. The
@@ -406,10 +474,13 @@ export function useLocationTracking(enabled: boolean) {
   // change to it must reset the jump refs below, so the new character's system
   // isn't linked back to the previous character's as a bogus connection.
   const followedId = useMapStore((s) => s.routeOrigin?.charId ?? null) ?? user?.id ?? null;
+  // Whose location `location` actually is. Just after switching character it's
+  // still the previous one's until the new read lands.
+  const locationOwner = useCharacterLocationOwner();
   const canEdit  = useCanEdit();
   // Wider than canEdit by exactly one role: a contributor may record their own
   // jumps (the server proves them) but not otherwise touch the layout.
-  const canRecordMovement = useCanRecordMovement();
+  const canRecordMovement = useCanTrackJumps();
   const lastEveSystemId = useRef<number | null>(null);
   const lastMapSystemId = useRef<string | null>(null);
   const lastActiveMapId = useRef<string | null>(null);
@@ -461,6 +532,12 @@ export function useLocationTracking(enabled: boolean) {
       lastCheckedAt.current = null;
       lastDocked.current = false;
     }
+
+    // Still the previous character's location (the switch's first read hasn't
+    // landed): take nothing from it. Recording it would make the followed
+    // character's real system look like a jump from the other character's,
+    // and auto-add a connection between them.
+    if (!isFollowedLocation(locationOwner, followedId)) return;
 
     const system = location.system;
     if (!location.online || !system) {
@@ -522,7 +599,8 @@ export function useLocationTracking(enabled: boolean) {
       && checkedAt - prevCheckedAt > MAX_TRACKING_GAP_MS;
 
     // Same treatment as a clone jump: record the system, draw no connection.
-    const teleported = cloneJumped || wokeInPod || unobserved;
+    const respawned = respawnedDocked(location.ship != null, dockedBefore, location.docked);
+    const teleported = cloneJumped || wokeInPod || respawned || unobserved;
 
     if (system.eveSystemId === lastEveSystemId.current) return;
 
@@ -606,5 +684,5 @@ export function useLocationTracking(enabled: boolean) {
       lastSelectedEveId.current = system.eveSystemId;
       selectSystem(mapSystemId, { fromJump: true });
     }
-  }, [enabled, location, checkedAt, canEdit, canRecordMovement, followedId]);
+  }, [enabled, location, checkedAt, canEdit, canRecordMovement, followedId, locationOwner]);
 }

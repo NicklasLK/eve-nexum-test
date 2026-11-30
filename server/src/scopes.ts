@@ -6,6 +6,8 @@
 // application — SSO refuses the whole authorize request otherwise — but a
 // scope that is not REQUESTED is never shown to the member at login.
 
+import { SCOPE_GROUP_IDS, groupsHeld, type ScopeGroupId } from './utils/esiScopes.js';
+
 export const MEMBER_SCOPES = [
   'esi-location.read_location.v1',   // jump tracking: how connections get mapped
   'esi-location.read_online.v1',     // the poller skips offline pilots
@@ -52,4 +54,43 @@ export function scopesFromClaim(scp: unknown): string[] {
   if (Array.isArray(scp)) return scp.filter((s): s is string => typeof s === 'string');
   if (typeof scp === 'string' && scp) return scp.split(' ').filter(Boolean);
   return [];
+}
+
+// ── Meeting upstream's scope groups (utils/esiScopes.ts) ────────────────────
+// Upstream records each token's scopes (users.esi_scopes), refuses ESI calls
+// the token cannot make, and has the web say "Needs X. Enable" for a group the
+// character lacks. Its login asks for every group (or lets the pilot pick,
+// SSO_SCOPES_MODE=choice); this fork asks for the member groups and leaves the
+// rest to admin-assigned extras, so the two are mapped here.
+
+/** The groups every login is asked for: exactly MEMBER_SCOPES. */
+export const MEMBER_GROUPS: readonly ScopeGroupId[] = ['location', 'ship', 'waypoints', 'citadels'];
+
+/** The groups each extra unlocks ('windows' is upstream's ungrouped scope). */
+export const EXTRA_GROUPS: Record<ExtraKey, readonly ScopeGroupId[]> = {
+  structures: ['director'],
+  standings:  ['standings', 'orgStandings'],
+  windows:    [],
+  fleet:      ['fleet'],
+};
+
+/** The groups a login or elevation asks this character for. */
+export function groupsRequested(extras: readonly string[], cloneScope: boolean): ScopeGroupId[] {
+  const want = new Set<ScopeGroupId>(MEMBER_GROUPS);
+  if (cloneScope) want.add('clones');
+  for (const k of extras) if (isExtraKey(k)) for (const g of EXTRA_GROUPS[k]) want.add(g);
+  return SCOPE_GROUP_IDS.filter((g) => want.has(g));
+}
+
+/**
+ * The groups to report to the web as held. What the token carries, plus every
+ * group behind an extra this character has NOT been assigned: the pilot cannot
+ * enable those (an admin assigns them), so the app stays quiet about them, as
+ * it did before upstream's prompts existed. A group behind an assigned extra
+ * the token lacks is reported missing, and "Enable" leads to /auth/elevate.
+ */
+export function groupsForUi(esiScopes: readonly string[] | null | undefined, extras: readonly string[]): ScopeGroupId[] {
+  const out = new Set<ScopeGroupId>(groupsHeld(esiScopes));
+  for (const k of EXTRA_KEYS) if (!extras.includes(k)) for (const g of EXTRA_GROUPS[k]) out.add(g);
+  return SCOPE_GROUP_IDS.filter((g) => out.has(g));
 }

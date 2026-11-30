@@ -683,7 +683,7 @@ export async function migrate() {
     ALTER TABLE IF EXISTS solar_systems ADD COLUMN IF NOT EXISTS belt_count     INTEGER;
     ALTER TABLE IF EXISTS solar_systems ADD COLUMN IF NOT EXISTS stargate_count INTEGER;
 
-    -- Opt-in anonymous deployment pings (NEXUM_TELEMETRY). One row per install,
+    -- Anonymous deployment pings (NEXUM_TELEMETRY, on by default). One row per install,
     -- keyed by a random per-instance id; stores the app version, seen timestamps
     -- and two AGGREGATE counts (# maps, # users) for vague scale analytics —
     -- deliberately NO IP and no identifying user/map data. On most installs this
@@ -714,6 +714,12 @@ export async function migrate() {
     -- created before this migration; no FK because we want events to
     -- survive even after the map is force-deleted.
     ALTER TABLE user_events ADD COLUMN IF NOT EXISTS map_id UUID;
+
+    -- The signature a 'signature' event was logged for, so the scan stats can
+    -- take its type once it's known: a sig pasted as unknown and typed later
+    -- otherwise stayed 'unknown' in the stats for good. No FK, same as map_id:
+    -- the event outlives the sig.
+    ALTER TABLE user_events ADD COLUMN IF NOT EXISTS signature_id UUID;
 
     -- Cluster-wide log of K-space systems where a Covert Research Facility
     -- signature ("Ghost site") has been observed. One row per system, with
@@ -838,6 +844,7 @@ export async function migrate() {
     CREATE INDEX IF NOT EXISTS idx_map_anomalies_system  ON map_anomalies (system_id);
     CREATE INDEX IF NOT EXISTS idx_map_anomalies_creator ON map_anomalies (created_by_user_id);
     CREATE INDEX IF NOT EXISTS idx_user_events_map         ON user_events (map_id);
+    CREATE INDEX IF NOT EXISTS idx_user_events_signature   ON user_events (signature_id) WHERE signature_id IS NOT NULL;
     CREATE INDEX IF NOT EXISTS idx_maps_corp               ON maps (corp_id);
     CREATE INDEX IF NOT EXISTS idx_maps_alliance           ON maps (alliance_id);
 
@@ -1044,6 +1051,20 @@ export async function migrate() {
     CREATE INDEX IF NOT EXISTS idx_users_owner ON users (owner_id);
     CREATE INDEX IF NOT EXISTS idx_maps_owner  ON maps  (owner_id);
 
+    -- Opt-in: an account's characters share one set of settings (ui_settings
+    -- and the preference columns), kept in step on every write. Off by default,
+    -- so each character keeps its own until the account turns it on.
+    ALTER TABLE owners ADD COLUMN IF NOT EXISTS share_settings BOOLEAN NOT NULL DEFAULT FALSE;
+    -- When this character last changed a setting. updated_at can't stand in for
+    -- it (token refreshes bump that); turning sharing on starts every character
+    -- from the most recently changed one.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS settings_updated_at TIMESTAMPTZ;
+
+    -- The ESI scopes this character's token was granted, read from the token at
+    -- login and every refresh. NULL = not recorded yet (a token from before this
+    -- column), treated as holding every scope. See utils/esiScopes.ts.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS esi_scopes TEXT[];
+
     -- Account-scoped API keys for the external read API. A key acts as one
     -- owner (account) with one bound character supplying role/corp context, so
     -- a key request resolves to exactly what that character sees in the app.
@@ -1169,6 +1190,26 @@ export async function migrate() {
       type_id         INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_npc_stations_system ON npc_stations (solar_system_id);
+    -- Who runs the station and what it offers (SDE ownerID, and the service ids
+    -- of its operation from stationOperations.jsonl), for the Closest Systems
+    -- suggestions: a station with a clone bay, CONCORD's LP store. NULL until
+    -- the importer fills them (setup-db tops up older deploys).
+    ALTER TABLE npc_stations ADD COLUMN IF NOT EXISTS owner_id INTEGER;
+    ALTER TABLE npc_stations ADD COLUMN IF NOT EXISTS services INTEGER[];
+
+    -- NPC buyers of blue loot (Sleeper salvage), from ESI market orders: buy
+    -- orders lasting 365 days are NPCs, a player's can't run past 90. Replaced
+    -- whole on each refresh (services/blueLoot.ts), about weekly.
+    CREATE TABLE IF NOT EXISTS blue_loot_buyers (
+      station_id      BIGINT    PRIMARY KEY,
+      solar_system_id INTEGER   NOT NULL,
+      type_ids        INTEGER[] NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_blue_loot_buyers_system ON blue_loot_buyers (solar_system_id);
+    CREATE TABLE IF NOT EXISTS blue_loot_refresh (
+      id          BOOLEAN     PRIMARY KEY DEFAULT TRUE CHECK (id),
+      finished_at TIMESTAMPTZ NOT NULL
+    );
 
     -- ── Fleet route planner (services/fleetRoutes.ts) ────────────────────────
     -- Ansiblex jump bridges the planner may use. Shared rows (owner_id NULL) are
@@ -1391,6 +1432,22 @@ export async function migrate() {
     ALTER TABLE alliance_discord_settings ADD COLUMN IF NOT EXISTS notify_k162  BOOLEAN NOT NULL DEFAULT FALSE;
     ALTER TABLE alliance_discord_settings ADD COLUMN IF NOT EXISTS notify_exits BOOLEAN NOT NULL DEFAULT FALSE;
 
+    -- More opt-in pings on the connections webhook: a hole marked end of life,
+    -- and a hole into Thera or Turnur (announced whatever the wormhole filters
+    -- say, since that's the point of asking for them).
+    ALTER TABLE corp_discord_settings     ADD COLUMN IF NOT EXISTS notify_eol   BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE corp_discord_settings     ADD COLUMN IF NOT EXISTS notify_thera BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE alliance_discord_settings ADD COLUMN IF NOT EXISTS notify_eol   BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE alliance_discord_settings ADD COLUMN IF NOT EXISTS notify_thera BOOLEAN NOT NULL DEFAULT FALSE;
+
+    -- Special kills (a capital lost, 1B+ ISK, a dictor/HIC or smartbomb on the
+    -- mail) get their own webhook, so they can go to a channel that pings, and
+    -- ignore kill_min_isk. NULL = off. The kinds default to all four.
+    ALTER TABLE corp_discord_settings     ADD COLUMN IF NOT EXISTS special_kill_webhook TEXT;
+    ALTER TABLE alliance_discord_settings ADD COLUMN IF NOT EXISTS special_kill_webhook TEXT;
+    ALTER TABLE corp_discord_settings     ADD COLUMN IF NOT EXISTS special_kill_kinds TEXT[] NOT NULL DEFAULT '{capital,billion,dictor,smartbomb}';
+    ALTER TABLE alliance_discord_settings ADD COLUMN IF NOT EXISTS special_kill_kinds TEXT[] NOT NULL DEFAULT '{capital,billion,dictor,smartbomb}';
+
     -- When a connection was quarantined. The lazy-removal sweep greys a dead
     -- hole's line out first and deletes it once it has stayed broken this long,
     -- so a wrongly-severed link can still be restored in between.
@@ -1406,6 +1463,10 @@ export async function migrate() {
     -- connection is the single copy both sides read), and these are cleared.
     ALTER TABLE map_signatures ADD COLUMN IF NOT EXISTS mass_status TEXT NOT NULL DEFAULT '';
     ALTER TABLE map_signatures ADD COLUMN IF NOT EXISTS time_status TEXT NOT NULL DEFAULT '';
+    -- The hole's size, seen on show-info before jumping it (xl/large/medium/
+    -- small, '' unknown). Staging like mass/life: the connection's size takes
+    -- over once a connection backs the sig.
+    ALTER TABLE map_signatures ADD COLUMN IF NOT EXISTS wh_size TEXT NOT NULL DEFAULT '';
 
     ALTER TABLE map_connections ADD COLUMN IF NOT EXISTS broken_at TIMESTAMPTZ;
     UPDATE map_connections SET broken_at = NOW() WHERE broken = TRUE AND broken_at IS NULL;
@@ -1538,6 +1599,178 @@ export async function migrate() {
       END IF;
     END
     $migration$;
+
+    -- D-scan / local-scan analyser results. Public by unguessable id, kept a day
+    -- (services/dscan.ts sweeps expired rows hourly). A logged-in pilot can pin
+    -- one to a system on a map; the pin is by EVE system id so it survives the
+    -- system being removed and re-added, and is dropped (not the scan) if the
+    -- map goes.
+    CREATE TABLE IF NOT EXISTS dscans (
+      id            TEXT        PRIMARY KEY,
+      kind          TEXT        NOT NULL,
+      data          JSONB       NOT NULL,
+      summary       JSONB       NOT NULL,
+      created_at    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      expires_at    TIMESTAMPTZ NOT NULL,
+      created_by    INTEGER,
+      map_id        UUID        REFERENCES maps(id) ON DELETE SET NULL,
+      eve_system_id INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_dscans_expires ON dscans (expires_at);
+    CREATE INDEX IF NOT EXISTS idx_dscans_map_system
+      ON dscans (map_id, eve_system_id, created_at DESC) WHERE map_id IS NOT NULL;
+
+    -- Player kills per system per UTC hour, from the live kill feed, kept 90
+    -- days (services/pvpHistory.ts) for the system panel's PvP forecast.
+    CREATE TABLE IF NOT EXISTS system_pvp_hours (
+      eve_system_id INTEGER     NOT NULL,
+      hour          TIMESTAMPTZ NOT NULL,
+      kills         INTEGER     NOT NULL,
+      PRIMARY KEY (eve_system_id, hour)
+    );
+    CREATE INDEX IF NOT EXISTS idx_system_pvp_hours_hour ON system_pvp_hours (hour);
+
+    -- The last week of kills from the live feed (services/killStore.ts), for
+    -- the killboard's whole-map view and its 1h / 24h / 7d windows.
+    CREATE TABLE IF NOT EXISTS recent_kills (
+      killmail_id           BIGINT           PRIMARY KEY,
+      eve_system_id         INTEGER          NOT NULL,
+      killed_at             TIMESTAMPTZ      NOT NULL,
+      ship_type_id          INTEGER          NOT NULL DEFAULT 0,
+      total_value           DOUBLE PRECISION NOT NULL DEFAULT 0,
+      victim_character_id   INTEGER,
+      victim_corporation_id INTEGER,
+      victim_alliance_id    INTEGER,
+      fb_character_id       INTEGER,
+      fb_corporation_id     INTEGER,
+      fb_alliance_id        INTEGER,
+      fb_ship_type_id       INTEGER          NOT NULL DEFAULT 0,
+      attacker_count        INTEGER          NOT NULL DEFAULT 0,
+      solo                  BOOLEAN          NOT NULL DEFAULT FALSE,
+      npc                   BOOLEAN          NOT NULL DEFAULT FALSE,
+      tags                  TEXT[]           NOT NULL DEFAULT '{}'
+    );
+    CREATE INDEX IF NOT EXISTS idx_recent_kills_system_time ON recent_kills (eve_system_id, killed_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_recent_kills_time ON recent_kills (killed_at);
+
+    -- Per-map audit log (services/mapAudit.ts): who changed what on a map, kept
+    -- 30 days. The actor's character and the subject are stored as text at the
+    -- time, so an entry still reads correctly after the character leaves or the
+    -- system/connection is deleted. Goes with the map.
+    CREATE TABLE IF NOT EXISTS map_audit (
+      id             BIGSERIAL   PRIMARY KEY,
+      map_id         UUID        NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+      user_id        INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+      character_id   BIGINT,
+      character_name TEXT,
+      via_api        BOOLEAN     NOT NULL DEFAULT FALSE,
+      action         TEXT        NOT NULL,
+      target_id      TEXT,
+      subject        TEXT,
+      details        JSONB,
+      created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_map_audit_map_time ON map_audit (map_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_map_audit_time ON map_audit (created_at);
+
+    -- Recently deleted systems and connections, so undo can put back what the
+    -- delete took with it (signatures, anomalies, structures, connections and
+    -- their jump logs), not just the box. services/mapTrash.ts; kept an hour.
+    CREATE TABLE IF NOT EXISTS map_trash (
+      id          BIGSERIAL   PRIMARY KEY,
+      map_id      UUID        NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+      kind        TEXT        NOT NULL,          -- 'system' | 'connection'
+      target_id   UUID        NOT NULL,          -- the deleted system / connection id
+      deleted_by  INTEGER     REFERENCES users(id) ON DELETE CASCADE,
+      payload     JSONB       NOT NULL,
+      deleted_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_map_trash_target ON map_trash (map_id, kind, target_id);
+    CREATE INDEX IF NOT EXISTS idx_map_trash_time ON map_trash (deleted_at);
+
+    -- Chain numbers ("L+1", services/chainNumber.ts): off unless a map turns
+    -- them on. A system's number is its path from home (5162 = hole 5, then 1,
+    -- then 6, then 2), handed out on the first jump into it: the lowest number
+    -- nothing on the map holds, so one frees up once its system is gone. The
+    -- row per parent number in map_chain_counters is the lock that keeps two
+    -- pilots numbering at once apart (last_index is no longer used).
+    ALTER TABLE maps ADD COLUMN IF NOT EXISTS chain_numbering BOOLEAN NOT NULL DEFAULT FALSE;
+    ALTER TABLE map_systems ADD COLUMN IF NOT EXISTS chain_label TEXT;
+    -- Keep: any editor's "leave this alone" for the cleanup actions (Remove
+    -- orphans / stranded). Lighter than locked: it can still be moved and removed.
+    ALTER TABLE map_systems ADD COLUMN IF NOT EXISTS keep BOOLEAN NOT NULL DEFAULT FALSE;
+
+    -- Usage counts for the anonymous ping (services/telemetry.ts): when a pilot
+    -- last opened Nexum, last did so in the desktop app, and in which language.
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS last_active_at  TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS last_desktop_at TIMESTAMPTZ;
+    ALTER TABLE users ADD COLUMN IF NOT EXISTS ui_lang         TEXT;
+    -- The collector's daily history: one row per install per day, so monthly
+    -- active users can be summed across installs (telemetry_pings only keeps
+    -- each install's latest).
+    CREATE TABLE IF NOT EXISTS telemetry_daily (
+      instance_id TEXT  NOT NULL,
+      day         DATE  NOT NULL DEFAULT CURRENT_DATE,
+      version     TEXT,
+      stats       JSONB NOT NULL DEFAULT '{}'::jsonb,
+      PRIMARY KEY (instance_id, day)
+    );
+    -- The public usage page's link (#/usage/<token>); only a hash is kept.
+    CREATE TABLE IF NOT EXISTS usage_share (
+      id          BOOLEAN     PRIMARY KEY DEFAULT TRUE CHECK (id),
+      token_hash  TEXT        NOT NULL,
+      created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS map_chain_counters (
+      map_id     UUID    NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+      parent     TEXT    NOT NULL,
+      last_index INTEGER NOT NULL,
+      PRIMARY KEY (map_id, parent)
+    );
+
+    -- A chain number reserved on a wormhole signature before anyone jumps it
+    -- (services/chainNumber.ts): the system it leads to takes this number when
+    -- it is jumped. Held like a system's number until it is taken or cleared.
+    -- Live for 48 hours; the full label, not just the index.
+    ALTER TABLE map_signatures ADD COLUMN IF NOT EXISTS chain_label       TEXT;
+    ALTER TABLE map_signatures ADD COLUMN IF NOT EXISTS chain_reserved_at TIMESTAMPTZ;
+
+    -- Map background pictures an admin offers their corp or alliance
+    -- (services/orgBackgrounds.ts): up to five per org, one of them the
+    -- default members see. Corp and alliance installs only. The picture is
+    -- scaled down by the admin's browser before upload, and kept small.
+    CREATE TABLE IF NOT EXISTS org_backgrounds (
+      id         UUID        PRIMARY KEY DEFAULT gen_random_uuid(),
+      scope_kind TEXT        NOT NULL CHECK (scope_kind IN ('corp', 'alliance')),
+      scope_id   INTEGER     NOT NULL,
+      name       TEXT        NOT NULL DEFAULT '',
+      mime       TEXT        NOT NULL,
+      data       BYTEA       NOT NULL,
+      is_default BOOLEAN     NOT NULL DEFAULT FALSE,
+      created_by INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_org_backgrounds_scope ON org_backgrounds (scope_kind, scope_id);
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_org_backgrounds_default
+      ON org_backgrounds (scope_kind, scope_id) WHERE is_default;
+
+    -- Where a pilot has been seen (services/pilotSightings.ts): one row per
+    -- pilot per local paste pinned to a system, or per watched pilot named in
+    -- an intel line. Shared with everyone who can see the map, kept 30 days.
+    CREATE TABLE IF NOT EXISTS pilot_sightings (
+      id             BIGSERIAL   PRIMARY KEY,
+      map_id         UUID        NOT NULL REFERENCES maps(id) ON DELETE CASCADE,
+      eve_system_id  INTEGER     NOT NULL,
+      character_id   INTEGER     NOT NULL,
+      character_name TEXT        NOT NULL,
+      corp_id        INTEGER,
+      alliance_id    INTEGER,
+      source         TEXT        NOT NULL CHECK (source IN ('local', 'intel')),
+      seen_by        INTEGER     REFERENCES users(id) ON DELETE SET NULL,
+      seen_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS idx_pilot_sightings_char ON pilot_sightings (character_id, seen_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_pilot_sightings_seen ON pilot_sightings (seen_at);
   `);
 
   await encryptLegacyTokens();

@@ -26,4 +26,15 @@ export async function backfillGrantedScopes(): Promise<void> {
     } catch { /* undecodable token — the next login fills it in */ }
   }
   if (done) log.info(`backfilled granted scopes for ${done} user(s)`);
+
+  // Upstream records the same thing in users.esi_scopes (TEXT[], NULL = not
+  // recorded yet = "holds every scope"), filled at login and at each token
+  // refresh. On this fork most tokens carry only the member scopes, so a NULL
+  // would have the server try ESI calls the token cannot make until the first
+  // refresh. Seed it from what is already known. Runs once per row.
+  const seeded = await db.query(
+    `UPDATE users SET esi_scopes = string_to_array(granted_scopes, ' ')
+      WHERE esi_scopes IS NULL AND granted_scopes <> ''`,
+  );
+  if (seeded.rowCount) log.info(`seeded recorded ESI scopes for ${seeded.rowCount} user(s)`);
 }

@@ -15,6 +15,20 @@ export type ConnectionInit =
   Partial<Omit<MapConnection, 'id' | 'sourceId' | 'targetId'>> & { createdVia?: 'manual' | 'jump' };
 import type { WhSig, UndivedHole } from '../utils/undivedWormholes';
 import { pickHandles } from '../components/map/edgeUtils';
+import { isProtectedGate } from '../utils/gateProtection';
+import { collapseScoutFor, restoreScoutFor, type GoneLink } from '../utils/scoutCollapse';
+import { scoutConnectionsNow, setScoutExpired } from '../hooks/useScoutConnections';
+
+// A mapped Thera/Turnur link that goes also takes EVE Scout's copy of the same
+// hole out of routes (utils/scoutCollapse.ts).
+const scoutDeps = { list: scoutConnectionsNow, setExpired: setScoutExpired };
+function goneLinks(conns: MapConnection[], systems: MapSystem[]): GoneLink[] {
+  const eve = new Map(systems.map((s) => [s.id, s.eveSystemId] as const));
+  return conns.map((c) => ({ connId: c.id, a: eve.get(c.sourceId) ?? null, b: eve.get(c.targetId) ?? null }));
+}
+// The i18next singleton (configured by ../i18n at app start). Imported bare so
+// the store doesn't pull in the React bindings.
+import i18n from 'i18next';
 
 // Another of the account's characters chosen as the route/centre origin.
 export interface RouteOriginOverride {
@@ -23,6 +37,14 @@ export interface RouteOriginOverride {
   eveSystemId:   number;          // the system to route from / centre on
   systemName:    string;
   systemClass:   string | null;   // for the k-space gate in useRouteOrigin
+}
+
+/** A mapped system picked with "Route from here": route panes count jumps from
+ *  it, whoever is where. Wins over every character origin until cleared. */
+export interface RouteFromSystem {
+  eveSystemId: number;
+  systemName:  string;
+  systemClass: string | null;
 }
 
 // Debounce position saves — fires max once per 500 ms per system
@@ -65,7 +87,7 @@ const nodeSizes = new Map<string, { w: number; h: number; countHeight: boolean }
 const GRID = 20;
 const snapUpToGrid = (n: number) => (n > 0 ? Math.ceil(n / GRID) * GRID : 0);
 const roundToGrid  = (n: number) => Math.round(n / GRID) * GRID;
-const PLACEMENT_GAP = 3 * GRID; // keep in sync with useLocationTracking
+const PLACEMENT_GAP = 4 * GRID; // keep in sync with useLocationTracking
 
 // One-shot post-measure placement fixes. A node auto-placed *above* or *left*
 // of its source can overlap it once it renders taller/wider than the placement
@@ -250,7 +272,7 @@ interface MapStore {
   uniformSize: boolean;
   showStatics: boolean;
   connectionThickness: 'thin' | 'standard' | 'thick' | 'extra';
-  routeMode: 'shortest' | 'secure';
+  routeMode: 'shortest' | 'secure' | 'safer';
   uiZoom: number;
   trackJumps: boolean;
   // Largest natural node dimensions seen so far — used as the min-width /
@@ -289,12 +311,18 @@ interface MapStore {
   // isn't part of the route. null = nothing highlighted.
   routeHighlight: { systemIds: string[]; connectionIds: string[] } | null;
   setRouteHighlight: (v: { systemIds: string[]; connectionIds: string[] } | null) => void;
+  // A highlight that stays until turned off (the Route Planner's "Highlight
+  // on map"). The hover highlight above wins while it's set.
+  pinnedRouteHighlight: { systemIds: string[]; connectionIds: string[] } | null;
+  setPinnedRouteHighlight: (v: { systemIds: string[]; connectionIds: string[] } | null) => void;
 
   // Route/centre origin override: point jump calcs + centring at another of
   // the account's characters (e.g. a scout on the chain exit) instead of the
   // active character. null = use the active character's live location.
   routeOrigin: RouteOriginOverride | null;
   setRouteOrigin: (o: RouteOriginOverride | null) => void;
+  routeFromSystem: RouteFromSystem | null;
+  setRouteFromSystem: (o: RouteFromSystem | null) => void;
 
   // Undo
   undoStack: UndoCommand[];
@@ -308,7 +336,7 @@ interface MapStore {
   setUniformSize: (v: boolean) => void;
   setShowStatics: (v: boolean) => void;
   setConnectionThickness: (v: 'thin' | 'standard' | 'thick' | 'extra') => void;
-  setRouteMode: (v: 'shortest' | 'secure') => void;
+  setRouteMode: (v: 'shortest' | 'secure' | 'safer') => void;
   setUiZoom: (v: number) => void;
   setTrackJumps: (v: boolean) => void;
   setEasyConnect: (v: boolean) => void;
@@ -378,12 +406,21 @@ interface MapStore {
   bumpSigRev: (systemId: string) => void;
   structRev: Record<string, number>;
   anomRev: Record<string, number>;
+  /** D-scans pinned per EVE system id (scans pin by EVE id, not map node), so
+   *  a system panel's list re-reads when someone pins another. */
+  dscanRev: Record<number, number>;
+  bumpDscanRev: (eveSystemId: number) => void;
 
   // Map-wide index of scanned wormhole-signature types per system (uppercased
   // wh_type codes), so the watchlist can match a scanned sig anywhere in the
   // chain — not just connections/statics. Loaded in bulk on map switch and
   // kept fresh by the open sig pane + remote sig.changed events.
   sigTypesBySystem: Record<string, string[]>;
+  // The map the signature index above was last loaded for — null until the
+  // first successful load after a map switch. Alerts that match on signatures
+  // wait for this, so a slow load doesn't make the whole chain look new.
+  sigIndexMapId: string | null;
+  setSigIndexMapId: (id: string | null) => void;
   // Scan progress per system: how many of its signatures have been identified
   // (any type other than 'unknown') out of the total. Drives the "% scanned"
   // badge on the node, which is how an unscanned sig appearing in your home
@@ -448,11 +485,12 @@ export type RemoteEvent =
   | { type: 'route.update';      id: string; updates: Partial<SavedRoute> }
   | { type: 'route.remove';      id: string }
   | { type: 'route.reorder';     orderedIds: string[] }
-  | { type: 'map.meta';          name?: string; locked?: boolean; allowAsMergeSource?: boolean; allowAsMergeDestination?: boolean; skipKspace?: boolean; crossMapSync?: boolean; lazyRemoveWormholes?: boolean; collapseGraceHours?: number; collapseAction?: 'break' | 'disconnect' | 'prune'; bookmarkFormat?: string | null; siteBookmarkFormat?: string | null }
+  | { type: 'map.meta';          name?: string; locked?: boolean; allowAsMergeSource?: boolean; allowAsMergeDestination?: boolean; skipKspace?: boolean; crossMapSync?: boolean; lazyRemoveWormholes?: boolean; collapseGraceHours?: number; collapseAction?: 'break' | 'disconnect' | 'prune'; bookmarkFormat?: string | null; siteBookmarkFormat?: string | null; chainNumbering?: boolean }
   | { type: 'map.resync' }
   | { type: 'sig.changed';       systemId: string }
   | { type: 'structure.changed'; systemId: string }
-  | { type: 'anom.changed';      systemId: string };
+  | { type: 'anom.changed';      systemId: string }
+  | { type: 'dscan.changed';     eveSystemId: number };
 
 // Cross-tab sync for the /auth/preferences-backed UI prefs (compact mode, snap,
 // minimap, uniform size, statics, connection thickness, route mode, ui zoom,
@@ -492,6 +530,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }
 
       case 'remove_system': {
+        void restoreScoutFor(cmd.connections.map((c) => c.id), scoutDeps);
         set((s) => {
           const restoredIds = new Set([...s.map.systems.map((sys) => sys.id), cmd.system.id]);
           const validConns = cmd.connections.filter(
@@ -508,6 +547,28 @@ export const useMapStore = create<MapStore>()((set, get) => {
             },
           };
         });
+        // The server kept a copy of the system and everything its delete took
+        // (signatures, anomalies, structures, connections, jump logs): put that
+        // back. Its answer replaces the optimistic copy above, and may land in
+        // a different id when someone re-added the system meanwhile.
+        const restored = await api<{ systemId: string; system: MapSystem | null; connections: MapConnection[] }>(
+          `/api/maps/${activeMapId}/systems/${cmd.system.id}/restore`, { method: 'POST' },
+        ).catch(() => null);
+        if (restored?.system) {
+          const sys = restored.system;
+          const dropConn = new Set([...cmd.connections.map((c) => c.id), ...restored.connections.map((c) => c.id)]);
+          set((s) => ({
+            selectedSystemId: s.selectedSystemId === cmd.system.id ? sys.id : s.selectedSystemId,
+            map: {
+              ...s.map,
+              systems: [...s.map.systems.filter((x) => x.id !== cmd.system.id && x.id !== sys.id), sys],
+              connections: [...s.map.connections.filter((c) => !dropConn.has(c.id)), ...restored.connections],
+            },
+          }));
+          break;
+        }
+        // Nothing kept (over an hour ago, or an older server): re-create the
+        // system and its connections as they were drawn.
         // System has to land first so connection FKs resolve; the connections
         // themselves are independent and can race in parallel.
         await api(`/api/maps/${activeMapId}/systems`, {
@@ -556,6 +617,12 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }
 
       case 'add_connection': {
+        // A real stargate stays, even when it was just drawn.
+        const added = get().map.connections.find((c) => c.id === cmd.connectionId);
+        if (isProtectedGate(added, get().map)) {
+          toast.error(i18n.t('connPanel.gateProtected'));
+          break;
+        }
         set((s) => ({
           selectedConnectionId: s.selectedConnectionId === cmd.connectionId ? null : s.selectedConnectionId,
           map: {
@@ -568,12 +635,30 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }
 
       case 'remove_connection': {
+        void restoreScoutFor([cmd.connection.id], scoutDeps);
         set((s) => ({
           map: {
             ...s.map,
             connections: [...s.map.connections, cmd.connection],
           },
         }));
+        // Put back the server's copy, jump log included; fall back to
+        // re-creating it as drawn when there is none.
+        const back = await api<{ connections: MapConnection[] }>(
+          `/api/maps/${activeMapId}/connections/${cmd.connection.id}/restore`, { method: 'POST' },
+        ).catch(() => null);
+        if (back) {
+          set((s) => ({
+            map: {
+              ...s.map,
+              connections: [
+                ...s.map.connections.filter((c) => c.id !== cmd.connection.id),
+                ...back.connections,
+              ],
+            },
+          }));
+          break;
+        }
         await api(`/api/maps/${activeMapId}/connections`, {
           method: 'POST',
           body: JSON.stringify({ ...cmd.connection }),
@@ -582,6 +667,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }
 
       case 'update_connection': {
+        if (cmd.prev.broken === false) void restoreScoutFor([cmd.connectionId], scoutDeps);
         set((s) => ({
           map: {
             ...s.map,
@@ -648,13 +734,21 @@ export const useMapStore = create<MapStore>()((set, get) => {
     centerRequestEveId: null,
     centerRequestNodeId: null,
     routeHighlight: null,
+    pinnedRouteHighlight: null,
     routeOrigin: null,
+    routeFromSystem: null,
+    setRouteFromSystem: (o) => set({ routeFromSystem: o }),
     sigRev: {},
     bumpSigRev: (systemId) =>
       set((s) => ({ sigRev: { ...s.sigRev, [systemId]: (s.sigRev[systemId] ?? 0) + 1 } })),
     structRev: {},
     anomRev: {},
+    dscanRev: {},
+    bumpDscanRev: (eveSystemId) =>
+      set((s) => ({ dscanRev: { ...s.dscanRev, [eveSystemId]: (s.dscanRev[eveSystemId] ?? 0) + 1 } })),
     sigTypesBySystem: {},
+    sigIndexMapId: null,
+    setSigIndexMapId: (id) => set({ sigIndexMapId: id }),
     scanBySystem: {},
     setScanBulk: (next) => set({ scanBySystem: next }),
     setSystemScan: (systemId, value) => set((st) => ({
@@ -678,7 +772,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
     contentFilter: { sigTypes: [], anomTypes: [], nameQuery: '', undivedWh: false },
     setContentFilter: (next) => set((s) => ({ contentFilter: { ...s.contentFilter, ...next } })),
     clearContentFilter: () => set({ contentFilter: { sigTypes: [], anomTypes: [], nameQuery: '', undivedWh: false } }),
-    panelOrder: ['activity', 'killboard', 'notes', 'signatures', 'anomalies', 'structures', 'npcStations'],
+    panelOrder: ['activity', 'pvp', 'killboard', 'notes', 'signatures', 'anomalies', 'structures', 'npcStations'],
     undoStack: [],
 
     pushUndo: (cmd) =>
@@ -696,15 +790,15 @@ export const useMapStore = create<MapStore>()((set, get) => {
       // Whitelist of valid panel keys. `standings` was briefly a panel here
       // — kept in the filter so any persisted occurrence is silently
       // dropped on load now that standings live inline in the sov section.
-      const all = ['activity', 'killboard', 'notes', 'signatures', 'anomalies', 'structures', 'npcStations'];
+      const all = ['activity', 'pvp', 'killboard', 'notes', 'signatures', 'anomalies', 'structures', 'npcStations'];
       const merged = [
         ...panelOrder.filter((p) => all.includes(p)),
         ...all.filter((p) => !panelOrder.includes(p)),
       ];
       const VALID_THICK = new Set(['thin', 'standard', 'thick', 'extra']);
       const safeThickness = (VALID_THICK.has(connectionThickness) ? connectionThickness : 'standard') as 'thin' | 'standard' | 'thick' | 'extra';
-      const VALID_ROUTE = new Set(['shortest', 'secure']);
-      const safeRouteMode = (VALID_ROUTE.has(routeMode) ? routeMode : 'shortest') as 'shortest' | 'secure';
+      const VALID_ROUTE = new Set(['shortest', 'secure', 'safer']);
+      const safeRouteMode = (VALID_ROUTE.has(routeMode) ? routeMode : 'shortest') as 'shortest' | 'secure' | 'safer';
       const safeZoom = Number.isFinite(uiZoom) ? Math.min(1.5, Math.max(0.8, uiZoom)) : 1;
       set({ compactMode, snapToGrid, showMinimap, uniformSize, showStatics, easyConnect, connectionThickness: safeThickness, routeMode: safeRouteMode, uiZoom: safeZoom, panelOrder: merged });
     },
@@ -772,7 +866,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
         const keepSel     = prev.sel     && map.systems.some((s) => s.id === prev.sel)      ? prev.sel     : null;
         const keepConn    = prev.conn    && map.connections.some((c) => c.id === prev.conn) ? prev.conn    : null;
         const keepCurrent = prev.current && map.systems.some((s) => s.id === prev.current)  ? prev.current : null;
-        set({ map, activeMapId: id, selectedSystemId: keepSel, selectedConnectionId: keepConn, currentSystemId: keepCurrent, undoStack: [], sigTypesBySystem: {}, scanBySystem: {}, contentBySystem: {}, whSigsBySystem: {}, undivedWhBySystem: {}, contentFilter: { sigTypes: [], anomTypes: [], nameQuery: '', undivedWh: false } });
+        set({ map, activeMapId: id, selectedSystemId: keepSel, selectedConnectionId: keepConn, currentSystemId: keepCurrent, undoStack: [], sigTypesBySystem: {}, sigIndexMapId: null, scanBySystem: {}, contentBySystem: {}, whSigsBySystem: {}, undivedWhBySystem: {}, contentFilter: { sigTypes: [], anomTypes: [], nameQuery: '', undivedWh: false } });
       } catch (err) {
         // 403/404 — the grant was revoked, or the map was deleted. Reload
         // the list (which will trigger the revocation-detection path above
@@ -1009,6 +1103,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
     requestCenterOnNode: (nodeId) => set({ centerRequestNodeId: nodeId }),
     clearCenterRequest: () => set({ centerRequestEveId: null, centerRequestNodeId: null }),
     setRouteHighlight: (v) => set({ routeHighlight: v }),
+    setPinnedRouteHighlight: (v) => set({ pinnedRouteHighlight: v }),
 
     setRouteOrigin: (o) => set({ routeOrigin: o }),
 
@@ -1181,6 +1276,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
       const sys = map.systems.find((s) => s.id === id);
       const affectedConns = map.connections.filter((c) => c.sourceId === id || c.targetId === id);
       if (sys) get().pushUndo({ type: 'remove_system', system: sys, connections: affectedConns });
+      void collapseScoutFor(goneLinks(affectedConns, map.systems), scoutDeps);
 
       set((s) => ({
         selectedSystemId: s.selectedSystemId === id ? null : s.selectedSystemId,
@@ -1311,6 +1407,13 @@ export const useMapStore = create<MapStore>()((set, get) => {
       const { activeMapId, map } = get();
       const conn = map.connections.find((c) => c.id === id);
 
+      // Retyping a protected stargate removes it as surely as deleting it.
+      if (updates.connectionType !== undefined && updates.connectionType !== 'gate'
+          && isProtectedGate(conn, map)) {
+        toast.error(i18n.t('connPanel.gateProtected'));
+        return;
+      }
+
       // Size follows from the wormhole type, so derive it HERE rather than in
       // the connection panel. It used to be inferred only while that panel was
       // open, which is why a freshly jumped hole sat at the 'large' default
@@ -1348,12 +1451,23 @@ export const useMapStore = create<MapStore>()((set, get) => {
           connections: s.map.connections.map((c) => (c.id === id ? { ...c, ...updates } : c)),
         },
       }));
+      if (conn && updates.broken === true && !conn.broken) void collapseScoutFor(goneLinks([conn], map.systems), scoutDeps);
+      if (conn && updates.broken === false && conn.broken) void restoreScoutFor([id], scoutDeps);
       if (activeMapId) {
         const url  = `/api/maps/${activeMapId}/connections/${id}`;
         const body = JSON.stringify(updates);
-        api(url, { method: 'PATCH', body }).catch(() =>
-          enqueue(`updateConnection:${id}`, url, 'PATCH', body),
-        );
+        api(url, { method: 'PATCH', body }).catch((err) => {
+          // A jump type the server won't accept (a protected stargate, or one
+          // the SDE rules out): show the type it really has, don't retry.
+          if (conn && updates.connectionType !== undefined && isPermanentRejection(err)) {
+            set((s) => ({
+              map: { ...s.map, connections: s.map.connections.map((c) =>
+                c.id === id ? { ...c, connectionType: conn.connectionType } : c) },
+            }));
+            return;
+          }
+          enqueue(`updateConnection:${id}`, url, 'PATCH', body);
+        });
       }
     },
 
@@ -1374,7 +1488,14 @@ export const useMapStore = create<MapStore>()((set, get) => {
     removeConnection: (id) => {
       const { activeMapId, map } = get();
       const conn = map.connections.find((c) => c.id === id);
+      // Every way of deleting an edge (menu, Delete key, panel) lands here, so
+      // the stargate guard lives here too. The server enforces the same rule.
+      if (isProtectedGate(conn, map)) {
+        toast.error(i18n.t('connPanel.gateProtected'));
+        return;
+      }
       if (conn) get().pushUndo({ type: 'remove_connection', connection: conn });
+      if (conn) void collapseScoutFor(goneLinks([conn], map.systems), scoutDeps);
 
       set((s) => ({
         selectedConnectionId: s.selectedConnectionId === id ? null : s.selectedConnectionId,
@@ -1386,9 +1507,18 @@ export const useMapStore = create<MapStore>()((set, get) => {
       }));
       if (activeMapId) {
         const url = `/api/maps/${activeMapId}/connections/${id}`;
-        api(url, { method: 'DELETE' }).catch(() =>
-          enqueue(`removeConnection:${id}`, url, 'DELETE', ''),
-        );
+        api(url, { method: 'DELETE' }).catch((err) => {
+          // Refused (a protected stargate the client couldn't yet tell was
+          // one): put the edge back rather than queue a retry of a refusal.
+          if (isPermanentRejection(err)) {
+            if (conn) {
+              set((s) => ({ map: { ...s.map, connections: [...s.map.connections, conn] } }));
+              toast.error(i18n.t('connPanel.gateProtected'));
+            }
+            return;
+          }
+          enqueue(`removeConnection:${id}`, url, 'DELETE', '');
+        });
       }
     },
 
@@ -1539,6 +1669,7 @@ export const useMapStore = create<MapStore>()((set, get) => {
             ...(event.collapseAction !== undefined ? { collapseAction: event.collapseAction } : {}),
             ...(event.bookmarkFormat !== undefined ? { bookmarkFormat: event.bookmarkFormat } : {}),
             ...(event.siteBookmarkFormat !== undefined ? { siteBookmarkFormat: event.siteBookmarkFormat } : {}),
+            ...(event.chainNumbering !== undefined ? { chainNumbering: event.chainNumbering } : {}),
           };
           set((s) => ({
             map: { ...s.map, ...patch },
@@ -1564,6 +1695,10 @@ export const useMapStore = create<MapStore>()((set, get) => {
           set((s) => ({ anomRev: { ...s.anomRev, [event.systemId]: (s.anomRev[event.systemId] ?? 0) + 1 } }));
           break;
         }
+        case 'dscan.changed': {
+          get().bumpDscanRev(event.eveSystemId);
+          break;
+        }
       }
     },
   };
@@ -1573,11 +1708,17 @@ export const useMapStore = create<MapStore>()((set, get) => {
 // IS the store patch — its keys are store fields — so apply it directly, without
 // persisting or re-broadcasting (no echo). Compact-mode / statics changes also
 // need a uniform-size re-measure here, mirroring their own setters.
+// Apply a preferences change made elsewhere (a sibling tab, another device, or
+// a linked character sharing settings) without saving or re-broadcasting it.
+export function applyRemotePrefs(patch: Record<string, unknown>): void {
+  useMapStore.setState(patch as Partial<MapStore>);
+  if ('compactMode' in patch || 'showStatics' in patch) useMapStore.getState().resetUniformSizes();
+}
+
 if (prefsChannel) {
   prefsChannel.onmessage = (e: MessageEvent) => {
     const patch = e.data as Record<string, unknown> | null;
     if (!patch || typeof patch !== 'object') return;
-    useMapStore.setState(patch as Partial<MapStore>);
-    if ('compactMode' in patch || 'showStatics' in patch) useMapStore.getState().resetUniformSizes();
+    applyRemotePrefs(patch);
   };
 }

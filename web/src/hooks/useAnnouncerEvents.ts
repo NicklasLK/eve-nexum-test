@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useAnnouncer, primeAudioOnGesture } from '../audio/announcer';
-import { useUserSetting } from './useUserSetting';
-import { alertMuted } from '../utils/notificationPrefs';
+import { useUserSetting, readUserSetting } from './useUserSetting';
+import { voiceMuted } from '../utils/notificationPrefs';
 import { useCharacterLocation } from './useCharacterLocation';
 import { useAccountLocations } from './useAccountLocations';
 import { useAuth } from '../context/AuthContext';
@@ -11,22 +11,62 @@ import { useRoute } from './useRoute';
 import { useKillLog } from '../store/killStore';
 import { useRemoteActivity } from '../store/remoteActivityStore';
 import { apiUrl } from '../api/client';
+import { isDesktop } from '../desktop/bridge';
 
-// Settings keys (English-only demo branch — see AnnouncerSection). The master
-// switch defaults OFF — the voice is opt-in, nobody gets spoken alerts (or a
-// model download) they didn't ask for. The per-event toggles default ON so
-// that turning the announcer on speaks everything until the user prunes.
+// Settings keys (English-only — see AnnouncerSection). The master switch is OFF
+// by default: the announcer is opt-in (it talks, and its first use downloads the
+// voice model), offered once by AnnouncerOptInModal. The per-event toggles
+// default ON, so turning the master on gets every event, each one opt-out.
 export const ANN = {
   enabled:    'nexum.announcer.enabled',
+  asked:      'nexum.announcer.asked',
   voice:      'nexum.announcer.voice',
   connect:    'nexum.announcer.ev.connect',
   incursions: 'nexum.announcer.ev.incursions',
   lawless:    'nexum.announcer.ev.lawless',
   kills:      'nexum.announcer.ev.kills',
   newChain:   'nexum.announcer.ev.newChain',
+  // Desktop app only: a new intel report within the pilot's intel range.
+  intel:      'nexum.announcer.ev.intel',
+  /** Intel naming a watched pilot, read out however far away it is. */
+  watchedAnyRange: 'nexum.announcer.ev.watchedAnyRange',
 } as const;
 
+/**
+ * Whether the announcer is on. Always, in the desktop app: there every alert
+ * speaks in its voice (intel included), so there's no switch and no prompt. In
+ * a browser it's opt-in, because its first use downloads the voice model.
+ * Either way the voice can be muted (VOICE_ON_KEY) without turning it off.
+ */
+export function announcerOn(enabledSetting: boolean): boolean {
+  return isDesktop() || enabledSetting;
+}
+
+/** Whether the announcer is on (sync read at speak time). */
+export function announcerEnabled(): boolean {
+  return announcerOn(readUserSetting<boolean>(ANN.enabled, false));
+}
+
 interface NearbyLawless { eveSystemId: number; name: string; security: number; jumps: number }
+
+// Incursions already announced, by system. An incursion sits in place for
+// days: a pilot living near one was told "Incursion 2 jumps out" every time
+// they came home. The voice now says it once per incursion (the proximity
+// beep still plays on each entry); it can speak again once that incursion
+// has ended and another spawns there. Kept across restarts.
+const SPOKEN_INCURSIONS_KEY = 'nexum.announcer.spokenIncursions';
+
+function loadSpokenIncursions(): Set<number> {
+  try {
+    const raw = localStorage.getItem(SPOKEN_INCURSIONS_KEY);
+    const list: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(list) ? list.filter((n): n is number => Number.isInteger(n)) : []);
+  } catch { return new Set(); }
+}
+
+function saveSpokenIncursions(ids: Set<number>): void {
+  try { localStorage.setItem(SPOKEN_INCURSIONS_KEY, JSON.stringify([...ids])); } catch { /* ignore */ }
+}
 
 function jumpWord(n: number): string {
   return n === 1 ? '1 jump' : `${n} jumps`;
@@ -41,9 +81,11 @@ function jumpWord(n: number): string {
  * gated on the master enable + the per-event toggle. The model itself loads
  * lazily inside speak() on the first qualifying event.
  */
-export function useAnnouncerEvents(): void {
+export function useAnnouncerEvents(active = true): void {
   const speak = useAnnouncer((s) => s.speak);
-  const [enabled]    = useUserSetting<boolean>(ANN.enabled, false);
+  const [enabledSetting] = useUserSetting<boolean>(ANN.enabled, false);
+  // A pop-out window (utils/popout.ts) never speaks: the main window does.
+  const enabled = announcerOn(enabledSetting) && active;
   const [voice]      = useUserSetting<string>(ANN.voice, 'af_nicole');
   const [evConnect]  = useUserSetting<boolean>(ANN.connect, true);
   const [evIncur]    = useUserSetting<boolean>(ANN.incursions, true);
@@ -71,13 +113,20 @@ export function useAnnouncerEvents(): void {
   // first event can be heard. Cheap and idempotent.
   useEffect(() => { if (enabled) primeAudioOnGesture(); }, [enabled]);
 
+  // The desktop app fetches the voice straight away, in the background, so
+  // the first intel report is already spoken in it rather than waiting for a
+  // download. (Until then intel falls back to the computer's own voice.)
+  useEffect(() => {
+    if (enabled && isDesktop() && !voiceMuted()) void useAnnouncer.getState().load().catch(() => {});
+  }, [enabled]);
+
   // A speak wrapper that no-ops unless the announcer is enabled AND audible.
   // The volume check is deliberately here rather than inside speak(): an
   // automatic announcement nobody can hear isn't worth downloading the model
   // and running inference for, while the Preview button stays working for
   // someone deliberately testing it with the slider down.
   const say = useMemo(
-    () => (text: string) => { if (enabled && !alertMuted()) void speak(text); },
+    () => (text: string) => { if (enabled && !voiceMuted()) void speak(text); },
     [enabled, speak],
   );
 
@@ -85,29 +134,45 @@ export function useAnnouncerEvents(): void {
   const incursionIds = useMemo(() => incursions.map((i) => i.systemId), [incursions]);
   const incRoutes = useRoute(currentSys, incursionIds, 'active');
   const nearestIncursion = useMemo(() => {
-    let best: { jumps: number; name: string } | null = null;
+    let best: { systemId: number; jumps: number; name: string } | null = null;
     for (const [idStr, entry] of Object.entries(incRoutes)) {
       if (!incursionIds.includes(Number(idStr))) continue;
       if (!best || entry.jumps < best.jumps) {
         const last = entry.path[entry.path.length - 1];
-        best = { jumps: entry.jumps, name: last?.name ?? '' };
+        best = { systemId: Number(idStr), jumps: entry.jumps, name: last?.name ?? '' };
       }
     }
     return best;
   }, [incRoutes, incursionIds]);
+  const spokenIncursions = useRef<Set<number> | null>(null);
+  // Forget incursions that have ended. Only on a real list: it is empty until
+  // the first fetch, and forgetting everything then would repeat them all.
+  useEffect(() => {
+    if (!incursionIds.length) return;
+    const spoken = (spokenIncursions.current ??= loadSpokenIncursions());
+    const live = new Set(incursionIds);
+    let changed = false;
+    for (const id of spoken) if (!live.has(id)) { spoken.delete(id); changed = true; }
+    if (changed) saveSpokenIncursions(spoken);
+  }, [incursionIds]);
   const incInZone = useRef(false);
   useEffect(() => {
     const inZone = !!nearestIncursion && nearestIncursion.jumps <= threshold;
     if (inZone && !incInZone.current && nearestIncursion) {
-      if (enabled && evIncur) {
+      const spoken = (spokenIncursions.current ??= loadSpokenIncursions());
+      if (enabled && evIncur && !spoken.has(nearestIncursion.systemId)) {
         const { jumps, name } = nearestIncursion;
         say(jumps === 0 ? `Incursion in your system, ${name}.` : `Incursion ${jumpWord(jumps)} out, ${name}.`);
+        spoken.add(nearestIncursion.systemId);
+        saveSpokenIncursions(spoken);
       }
       incInZone.current = true;
-    } else if (!inZone) {
+    } else if (!inZone && (nearestIncursion || incursionIds.length === 0)) {
+      // Out of range for certain — not just no location / a failed route
+      // lookup, which would otherwise re-announce the same incursion.
       incInZone.current = false;
     }
-  }, [nearestIncursion, threshold, enabled, evIncur, say]);
+  }, [nearestIncursion, incursionIds.length, threshold, enabled, evIncur, say]);
 
   // ---- Lawless: nearest lowsec/nullsec via server BFS, fire-once-on-entry ----
   // Only when the pilot is in highsec (in LS/NS you're already in lawless). The
@@ -177,6 +242,9 @@ export function useAnnouncerEvents(): void {
     for (const k of killLog) {
       if (seenKills.current.has(k.killmailId)) continue;
       seenKills.current.add(k.killmailId);
+      // Only kills from the live feed are news. History loaded in bulk (on
+      // page load and every map switch) lands here too, after the seed above.
+      if (!k.live) continue;
       const entry = killRoutes[String(k.eveSystemId)];
       if (!entry || entry.jumps > threshold) continue;
       const who = k.victimName ?? k.shipTypeName;

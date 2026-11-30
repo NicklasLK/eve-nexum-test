@@ -168,10 +168,12 @@ const tokenEncryptionKey = isHex64Key
   ? TOKEN_ENC_RAW.toLowerCase()
   : createHash('sha256').update(TOKEN_ENC_RAW).digest('hex');
 
-// Opt-in anonymous deployment ping. OFF by default — a self-hosted instance
-// phones home to nobody unless the operator opts in. When on, the server sends
-// only { version, instanceId } once a day so the project can count active
-// installs. Two ways to opt in:
+// Opt-in anonymous deployment ping. OFF by default on this fork — a self-hosted
+// instance phones home to nobody unless the operator opts in (upstream turned
+// it ON by default in v6; NEXUM_TELEMETRY=0 there). When on, the server sends
+// the app version, a random per-instance id and aggregate counts (maps, users,
+// active users, which features are in use, languages: services/telemetry.ts)
+// once a day. Two ways to opt in:
 //   - NEXUM_TELEMETRY=1 (uses the default eve-nexum.com collector), or
 //   - simply setting NEXUM_TELEMETRY_URL to a non-empty value — populating a
 //     collector endpoint is itself treated as consent (comment it out / leave it
@@ -226,6 +228,19 @@ export const config = {
   hiddenFeatures: new Set(
     (process.env.HIDDEN_FEATURES ?? '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean),
   ),
+  // ── Which ESI scopes a login asks for ─────────────────────────────────────
+  // 'all' (the default, and anything unrecognised): every login asks for every
+  // scope, exactly as before this setting existed. 'choice': the login shows a
+  // picker and pilots untick the optional groups they don't want. See
+  // services/ssoScopes.ts.
+  ssoScopesMode: (process.env.SSO_SCOPES_MODE ?? '').trim().toLowerCase() === 'choice'
+    ? 'choice' as const : 'all' as const,
+  // In 'choice' mode, the groups pilots may untick (comma list of group ids).
+  // Unset = every optional group. A group not listed stays mandatory, e.g. a
+  // corp that relies on standings-based access keeps orgStandings required.
+  ssoOptionalGroups: process.env.SSO_OPTIONAL_GROUPS == null || process.env.SSO_OPTIONAL_GROUPS.trim() === ''
+    ? null
+    : process.env.SSO_OPTIONAL_GROUPS.split(',').map((g) => g.trim()).filter(Boolean),
 
   // ── ISK for extra maps (unrestricted installs only) ─────────────────────────
   // Lets a public deployment hand out extra PERSONAL maps in exchange for an

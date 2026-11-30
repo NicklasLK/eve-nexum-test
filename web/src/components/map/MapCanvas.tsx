@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { routeTo } from '../../utils/routePlannerTarget';
 import { useTranslation } from 'react-i18next';
 import {
   ReactFlow, Background, Controls, ControlButton, MiniMap,
@@ -12,6 +13,7 @@ import { useMapStore, getPlacementCell } from '../../store/mapStore';
 import { useAuth } from '../../context/AuthContext';
 import { useAccountLocations } from '../../hooks/useAccountLocations';
 import { useWatchlistAlerts } from '../../hooks/useWatchlistAlerts';
+import { useWatchlist } from '../../hooks/useWatchlist';
 import { useExitAlerts } from '../../hooks/useExitAlerts';
 import { useMapSignatureIndex } from '../../hooks/useMapSignatureIndex';
 import { useUndivedWormholeIndex } from '../../hooks/useUndivedWormholeIndex';
@@ -29,14 +31,21 @@ import { AddSystemModal } from '../ui/AddSystemModal';
 import { ContextMenu } from '../ui/ContextMenu';
 import type { ContextMenuItem } from '../ui/ContextMenu';
 import { ConfirmModal } from '../ui/ConfirmModal';
+import { MapKey } from './MapKey';
 import { shouldSkipConfirm } from '../../utils/confirmPref';
 import { systemDisplayName } from '../../utils/systemName';
 import {
   PathIcon, MapPinSimpleIcon, HouseIcon, LockIcon, LockOpenIcon,
-  XIcon, CheckIcon, PlusIcon, SelectionAllIcon, EyeIcon, CrosshairSimpleIcon,
+  XIcon, CheckIcon, PlusIcon, SelectionAllIcon, EyeIcon, CrosshairSimpleIcon, QuestionIcon,
   LinkSimpleIcon, LinkBreakIcon, ArrowsOutIcon, BookmarkSimpleIcon, TextAaIcon, TrashIcon,
   HashIcon, ProhibitIcon, BroomIcon,
   CopyIcon,
+  ClipboardTextIcon,
+  DownloadSimpleIcon,
+  UploadSimpleIcon,
+  UsersThreeIcon,
+  PushPinIcon,
+  NavigationArrowIcon,
 } from '../../icons';
 import { PREDEFINED_LABELS } from '../../data/labels';
 
@@ -54,25 +63,46 @@ type AdjacentSystem = {
 import { CustomLabelDialog } from '../ui/CustomLabelDialog';
 import { PromptModal } from '../ui/PromptModal';
 import type { MapSystem, SystemIntel, SystemClass } from '../../types';
-import { isDefiniteWormholeHop, prefetchStargateNeighbors } from '../../utils/stargateAdjacency';
-import { api } from '../../api/client';
+import { isDefiniteWormholeHop, isKnownStargateAdjacent, prefetchStargateNeighbors } from '../../utils/stargateAdjacency';
+import { isProtectedGate } from '../../utils/gateProtection';
+import { api, ApiError } from '../../api/client';
 import { truesecColor } from '../../utils/truesec';
 import { readUserSetting } from '../../hooks/useUserSetting';
-import { findFreePosition, normalizePlacement, PLACEMENT_GAP } from '../../hooks/useLocationTracking';
+import { linkEndSigs, LINK_SIG_IDS_KEY } from '../../utils/linkSigIds';
+import { CONFIRM_KEY_DELETE_KEY } from '../../utils/confirmPref';
+import { findFreePosition, normalizePlacement, PLACEMENT_GAP, readPlacementPattern } from '../../hooks/useLocationTracking';
 import { CLASS_COLORS } from '../../data/wormholes';
 import { cssVarToHex } from '../../utils/cssVar';
 import { useJumpRangeStore } from '../../store/jumpRangeStore';
 import { useGateJumps } from '../../hooks/useGateJumps';
 import { pickHandles } from './edgeUtils';
 import { setDestination, addWaypoint } from '../../api/waypoint';
+import { SendToCharactersModal } from '../ui/SendToCharactersModal';
+import { useSendToStore } from '../../store/sendToStore';
+import { usePresenceStore } from '../../store/presenceStore';
 import { toast } from '../../utils/toastStore';
+import { copySystems, pasteSystems, parseClip } from '../../utils/mapClipboard';
+import { ExportSystemsModal } from '../ui/ExportSystemsModal';
+import { ImportSystemsModal } from '../ui/ImportSystemsModal';
+import { CHAIN_LABEL_RE } from '../../utils/chainNumber';
 import i18n from '../../i18n';
 import { useCustomIntel } from '../../hooks/useCustomIntel';
 import { useUserSetting } from '../../hooks/useUserSetting';
+import {
+  MAP_BG_COLOR_KEY, MAP_BG_COLOR_DEFAULT, MAP_BG_THEME, GRID_COLOR_KEY, GRID_COLOR_AUTO, SHOW_GRID_KEY,
+  useMapBgImage, bgImageStyle, useOrgBackgrounds, shownBackground, BG_CHOICE_KEY, BG_CHOICE_DEFAULT,
+} from '../../utils/mapBackground';
+import { safeColor } from '../../utils/mapMarkers';
 import { useCurrentHourKills } from '../../hooks/useCurrentHourKills';
 import { useFleet } from '../../hooks/useFleet';
 import { HeatmapContext } from '../../context/HeatmapContext';
-import { heatValue, type HeatMetric } from '../../utils/heatmap';
+import { heatValue, heatScale, type HeatMetric } from '../../utils/heatmap';
+import {
+  heatBySystem, sightsBySystem, sanitiseHeatPilot, sanitiseWatched,
+  HEAT_PILOT_KEY, MAP_FILTER_KEY, WATCH_KEY, HIGHLIGHT_KEY, type WatchedPilot, type PilotSight,
+} from '../../utils/pilotWatch';
+import { PilotSightContext } from '../../context/PilotSightContext';
+import { usePilotSightings } from '../../hooks/usePilotSightings';
 import { resolveIntelColor } from '../../utils/intelColors';
 
 // Modifier keys that add a system to the current selection on click, alongside
@@ -156,6 +186,9 @@ function systemToNode(sys: MapSystem, selectedId: string | null, easyConnect = f
   };
 }
 
+// Diameter of the snap-grid dots (Settings > Grid style: Dots).
+const SNAP_DOT_SIZE = 1.4;
+
 export function MapCanvas() {
   const { t } = useTranslation();
   const whTypes = useWormholeTypes();
@@ -170,13 +203,43 @@ export function MapCanvas() {
   useWatchlistAlerts();
   useExitAlerts();
   const systems              = useMapStore((s) => s.map.systems);
+  // Systems your own watchlist names (entries that match by name only), which
+  // the cleanup actions leave alone.
+  const [watchEntries]       = useWatchlist();
+  const watchedNames = useMemo(() => new Set(watchEntries
+    .filter((e) => e.match.by === 'system' && !e.criteria?.length)
+    .map((e) => (e.match as { query: string }).query.trim().toUpperCase())
+    .filter(Boolean)), [watchEntries]);
+  const namesOf = (ids: string[]) => ids
+    .map((id) => systems.find((s) => s.id === id))
+    .filter((s): s is MapSystem => !!s)
+    .map((s) => systemDisplayName(s));
   const connections          = useMapStore((s) => s.map.connections);
   const selectedSystemId     = useMapStore((s) => s.selectedSystemId);
   const selectSystem         = useMapStore((s) => s.selectSystem);
   const selectedConnectionId = useMapStore((s) => s.selectedConnectionId);
   const activeMapId          = useMapStore((s) => s.activeMapId);
-  const routeHighlight       = useMapStore((s) => s.routeHighlight);
+  // A hovered saved chain wins; otherwise a pinned one (Route Planner).
+  const hoverHighlight       = useMapStore((s) => s.routeHighlight);
+  const pinnedHighlight      = useMapStore((s) => s.pinnedRouteHighlight);
+  const routeHighlight       = hoverHighlight ?? pinnedHighlight;
   const snapToGrid           = useMapStore((s) => s.snapToGrid);
+  // Snap's grid drawn as lines (default) or dots on the snap points (Settings).
+  const [snapGridStyle]      = useUserSetting<'lines' | 'dots'>('nexum.snapGridStyle', 'lines');
+  const gridLines            = snapToGrid && snapGridStyle !== 'dots';
+  const gridDots             = snapToGrid && !gridLines;
+  // The pilot's background colour, grid colour and picture (utils/mapBackground.ts).
+  const [bgColorSetting]     = useUserSetting<string>(MAP_BG_COLOR_KEY, MAP_BG_COLOR_DEFAULT);
+  const [gridColorSetting]   = useUserSetting<string>(GRID_COLOR_KEY, '');
+  const [showGrid]           = useUserSetting<boolean>(SHOW_GRID_KEY, true);
+  const bgColor              = safeColor(bgColorSetting, MAP_BG_THEME);
+  const gridColor            = safeColor(gridColorSetting,
+    gridLines ? GRID_COLOR_AUTO.lines : gridDots ? GRID_COLOR_AUTO.snapDots : GRID_COLOR_AUTO.dots);
+  const bgImage              = useMapBgImage();
+  const orgBackgrounds       = useOrgBackgrounds();
+  const [bgChoice]           = useUserSetting<string>(BG_CHOICE_KEY, BG_CHOICE_DEFAULT);
+  const bgImageLayer         = bgImageStyle(bgImage, bgColor,
+    shownBackground(bgImage.url, bgChoice, orgBackgrounds.backgrounds));
   const showMinimap          = useMapStore((s) => s.showMinimap);
   const [minimapPosition]    = useMinimapPosition();
   // React Flow's <Controls> usually sits bottom-left. When the user docks
@@ -190,6 +253,8 @@ export function MapCanvas() {
   const mapOptionsOpen       = useMapStore((s) => s.mapOptionsOpen);
   const edgeStyle            = useMapStore((s) => s.edgeStyle);
   const connectionThickness  = useMapStore((s) => s.connectionThickness);
+  const whSigsBySystem       = useMapStore((s) => s.whSigsBySystem);
+  const [linkSigIds]         = useUserSetting<boolean>(LINK_SIG_IDS_KEY, true);
   const addConnection        = useMapStore((s) => s.addConnection);
   const addSystem            = useMapStore((s) => s.addSystem);
   const moveSystem           = useMapStore((s) => s.moveSystem);
@@ -215,11 +280,16 @@ export function MapCanvas() {
   const currentSystemId      = useMapStore((s) => s.currentSystemId);
   const routeOrigin          = useMapStore((s) => s.routeOrigin);
   const setRouteOrigin       = useMapStore((s) => s.setRouteOrigin);
+  const routeFromSystem      = useMapStore((s) => s.routeFromSystem);
+  const setRouteFromSystem   = useMapStore((s) => s.setRouteFromSystem);
   const requestCenterOnEveSystem = useMapStore((s) => s.requestCenterOnEveSystem);
   const accountLocations     = useAccountLocations();
-  const pushUndo             = useMapStore((s) => s.pushUndo);
+  // Who's viewing this map and where — read by the bulk-remove sweeps so they
+  // never delete a system someone is sitting in.
+  const presenceBySystem     = usePresenceStore((s) => s.bySystem);
+  const pushUndo            = useMapStore((s) => s.pushUndo);
   const canEdit              = useCanEdit();
-  const { screenToFlowPosition, setViewport, getViewport, getNode, getNodes, getZoom, fitView } = useReactFlow();
+  const { screenToFlowPosition, setViewport, getViewport, getNode, getNodes, getZoom, fitView, setCenter } = useReactFlow();
   // Invert mouse-wheel / trackpad zoom (per-user, cross-device). Off by default.
   const [invertZoom] = useUserSetting<boolean>('nexum.map.invertZoom', false);
   // Re-centre the map on the system you JUMP into, and on the system you
@@ -232,25 +302,48 @@ export function MapCanvas() {
   // re-resolves class colours when the colour-vision mode changes.
   const [colorVision] = useUserSetting<string>('nexum.a11y.colorVision', 'off');
 
-  // Active heatmap. The per-map max is computed once here and shared via
-  // HeatmapContext so each node only divides its own value by it.
+  // Active heatmap. The per-map max (never below the metric's floor) is
+  // computed once here and shared via HeatmapContext so each node only divides
+  // its own value by it.
   const [heatMetric]    = useUserSetting<HeatMetric>('nexum.map.heatmap', 'none');
   const [heatIntensity] = useUserSetting<number>('nexum.map.heatIntensity', 1);
   const heatKills    = useCurrentHourKills();
   const heatFleet    = useFleet();
   const selfCharId   = useAuth().user?.characterId ?? null;
+  // "Watched pilot": where the pilot picked in the Intel panel was seen.
+  const [heatPilotRaw] = useUserSetting<WatchedPilot | null>(HEAT_PILOT_KEY, null);
+  const [pilotMapFilter] = useUserSetting<string>(MAP_FILTER_KEY, '');
+  const heatPilot = sanitiseHeatPilot(heatPilotRaw);
+  // ...and, with "mark on map" on, a marker on every system a watched pilot
+  // was seen in. One request covers both.
+  const [watchedRaw] = useUserSetting<WatchedPilot[]>(WATCH_KEY, []);
+  const [markSightings] = useUserSetting<boolean>(HIGHLIGHT_KEY, true);
+  // Share-link viewers have no session, so nothing to fetch.
+  const shareView = useShareMode().isShareMode;
+  const watchedIds = shareView || markSightings === false ? [] : sanitiseWatched(watchedRaw).map((p) => p.id);
+  const heatPilotId = heatMetric === 'pilot' && heatPilot && !shareView ? heatPilot.id : null;
+  const pilotRows = usePilotSightings(heatPilotId != null ? [...watchedIds, heatPilotId] : watchedIds, pilotMapFilter);
+  const pilotHeat = useMemo(
+    () => (pilotRows && heatPilotId != null ? heatBySystem(pilotRows, heatPilotId) : new Map<number, number>()),
+    [pilotRows, heatPilotId],
+  );
+  const watchedKey = watchedIds.join(',');
+  const pilotSights = useMemo(
+    () => (pilotRows && watchedKey ? sightsBySystem(pilotRows, new Set(watchedKey.split(',').map(Number))) : new Map<number, PilotSight[]>()),
+    [pilotRows, watchedKey],
+  );
   const heatMax = useMemo(() => {
     if (heatMetric === 'none') return 0;
     let max = 0;
     for (const s of systems) {
-      const v = heatValue(heatMetric, s.eveSystemId, heatKills, heatFleet, selfCharId);
+      const v = heatValue(heatMetric, s.eveSystemId, heatKills, heatFleet, selfCharId, pilotHeat);
       if (v > max) max = v;
     }
-    return max;
-  }, [heatMetric, systems, heatKills, heatFleet, selfCharId]);
+    return heatScale(heatMetric, max);
+  }, [heatMetric, systems, heatKills, heatFleet, selfCharId, pilotHeat]);
   const heatmapState = useMemo(
-    () => ({ metric: heatMetric, max: heatMax, intensity: heatIntensity, colorVision }),
-    [heatMetric, heatMax, heatIntensity, colorVision],
+    () => ({ metric: heatMetric, max: heatMax, intensity: heatIntensity, colorVision, pilot: pilotHeat }),
+    [heatMetric, heatMax, heatIntensity, colorVision, pilotHeat],
   );
 
   // Precompute each node's minimap colour once. Resolving it inside the MiniMap's
@@ -285,6 +378,9 @@ export function MapCanvas() {
   const setConnectSource = useMapStore((s) => s.setConnectSource);
   // Pending "remove orphan systems" sweep, held while the confirm modal is up.
   const [orphanConfirm, setOrphanConfirm]     = useState<{ ids: string[] } | null>(null);
+  // The connection key, opened from the zoom controls.
+  const [keyOpen, setKeyOpen]                 = useState(false);
+  const closeKey                              = useCallback(() => setKeyOpen(false), []);
   // Pending "remove systems with no route home" sweep, held while its confirm is up.
   const [strandedConfirm, setStrandedConfirm] = useState<{ ids: string[]; home: string } | null>(null);
   // Gate-adjacent systems per k-space eveSystemId, fetched lazily when a node's
@@ -503,6 +599,16 @@ export function MapCanvas() {
   // Preserve rubber-band selection when Shift is released before the mouse button.
   // React Flow clears the selection on Shift keyup, so we capture it just before.
   const shiftHeld        = useRef(false);
+  // Delete / Backspace removals waiting on the confirm, and whether to ask.
+  const [keyDeleteConfirm, setKeyDeleteConfirm] = useState<{ ids: string[]; name: string | null } | null>(null);
+  // Systems picked for Export systems (ExportSystemsModal).
+  const [exportIds, setExportIds] = useState<string[] | null>(null);
+  // The system whose chain number is being set by hand (utils/chainNumber.ts).
+  const [chainDialogFor, setChainDialogFor] = useState<string | null>(null);
+  const chainNumbering = useMapStore((s) => !!s.map.chainNumbering);
+  // Where Import systems was opened (ImportSystemsModal), in map coordinates.
+  const [importAt, setImportAt] = useState<{ x: number; y: number } | null>(null);
+  const [confirmKeyDelete, setConfirmKeyDelete] = useUserSetting<boolean>(CONFIRM_KEY_DELETE_KEY, true);
   const pendingSelection = useRef<string[]>([]);
 
   useEffect(() => {
@@ -527,23 +633,24 @@ export function MapCanvas() {
       if (e.key === 'Delete' || e.key === 'Backspace') {
         const target = e.target as HTMLElement;
         if (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable) return;
-        if (!canEdit) return;
+        if (!canEdit || keyDeleteConfirm) return;
 
-        // Multi-select: remove all RF-selected non-locked nodes
-        const rfSelected = nodes.filter((n) => n.selected);
-        if (rfSelected.length > 0) {
-          rfSelected.forEach((n) => {
-            const sys = systems.find((s) => s.id === n.id);
-            if (!sys?.locked) removeSystem(n.id);
-          });
-          return;
-        }
+        // Multi-select: every RF-selected node; else the single-click
+        // selection (panel open). Locked systems are never removed.
+        const rfSelected = nodes.filter((n) => n.selected).map((n) => n.id);
+        const picked = rfSelected.length > 0 ? rfSelected : selectedSystemId ? [selectedSystemId] : [];
+        const ids = picked.filter((id) => {
+          const sys = systems.find((s) => s.id === id);
+          return !!sys && !sys.locked;
+        });
+        if (ids.length === 0) return;
 
-        // Single-click selected (panel open)
-        if (selectedSystemId) {
-          const sys = systems.find((s) => s.id === selectedSystemId);
-          if (sys && !sys.locked) removeSystem(selectedSystemId);
-        }
+        // A stray Delete or Backspace is easy to hit, so ask first unless the
+        // user has said not to.
+        if (!confirmKeyDelete) { ids.forEach((id) => removeSystem(id)); return; }
+        const only = ids.length === 1 ? systems.find((s) => s.id === ids[0]) : undefined;
+        setKeyDeleteConfirm({ ids, name: only ? systemDisplayName(only) : null });
+        return;
       }
 
       if (e.key === 'h' || e.key === 'H') {
@@ -576,7 +683,7 @@ export function MapCanvas() {
       window.removeEventListener('keyup',   onKeyUp);
       window.removeEventListener('blur',    onBlur);
     };
-  }, [nodes, selectedSystemId, systems, removeSystem, undo, setNodes, canEdit, centerOnSystem]);
+  }, [nodes, selectedSystemId, systems, removeSystem, undo, setNodes, canEdit, centerOnSystem, confirmKeyDelete, keyDeleteConfirm]);
 
   const onSelectionChange = useCallback(({ nodes: sel }: { nodes: Node[] }) => {
     if (shiftHeld.current && sel.length > 0) pendingSelection.current = sel.map((n) => n.id);
@@ -835,6 +942,17 @@ export function MapCanvas() {
     [canEdit, connections, systems],
   );
 
+  // System names for the link sig IDs, rebuilt only when a name changes rather
+  // than on every drag frame, which would re-render every edge.
+  const namesKey = systems.map((x) => `${x.id}:${x.name}`).join('|');
+  const systemNames = useMemo(
+    () => new Map(namesKey ? namesKey.split('|').map((e) => {
+      const i = e.indexOf(':');
+      return [e.slice(0, i), { name: e.slice(i + 1) }] as const;
+    }) : []),
+    [namesKey],
+  );
+
   // Base edges — everything EXCEPT the mouse-hover highlight. Kept off the
   // hover state so moving the mouse across nodes doesn't rebuild all E edge
   // objects (which would re-render every ConnectionEdge). `highlighted` here
@@ -872,12 +990,13 @@ export function MapCanvas() {
           data: {
             ...c, edgeStyle, connectionThickness, highlighted: inRoute, dimmed,
             parallelIndex: group.indexOf(c.id), parallelCount: group.length,
+            endSigs: linkSigIds ? linkEndSigs(c, systemNames, whSigsBySystem) : null,
           } as unknown as Record<string, unknown>,
           selected: c.id === selectedConnectionId,
         };
       });
     },
-    [connections, selectedConnectionId, edgeStyle, connectionThickness, dragHandles, routeHighlight],
+    [connections, systemNames, whSigsBySystem, linkSigIds, selectedConnectionId, edgeStyle, connectionThickness, dragHandles, routeHighlight],
   );
 
   // Layer the hover highlight on top of the base edges. Only edges touching the
@@ -1013,6 +1132,85 @@ export function MapCanvas() {
     [nodes, isShareMode, systems, canEdit, adjacent],
   );
 
+  // ── Copy and paste systems between maps (utils/mapClipboard.ts) ──────────
+  const copySelectedSystems = useCallback((ids: string[]) => {
+    if (!activeMapId || ids.length === 0) return;
+    copySystems(activeMapId, ids)
+      .then((n) => toast.success(i18n.t('ctxMenu.copiedSystems', { count: n })))
+      .catch(() => toast.error(i18n.t('ctxMenu.copySystemsFailed')));
+  }, [activeMapId]);
+
+  const pasteClip = useCallback((clip: Record<string, unknown>, anchor: { x: number; y: number } | null) => {
+    const mapId = activeMapId;
+    if (!mapId) return;
+    if (!canEdit) { toast.error(i18n.t('ctxMenu.pasteSystemsNoRights')); return; }
+    pasteSystems(mapId, clip, anchor)
+      .then(async (r) => {
+        if (r.systems + r.connections + r.signatures + r.anomalies + r.structures === 0) {
+          toast.info(i18n.t('ctxMenu.pastedNothing'));
+          return;
+        }
+        toast.success(i18n.t('ctxMenu.pastedSystems', {
+          systems: r.systems, connections: r.connections, signatures: r.signatures,
+        }));
+        await useMapStore.getState().switchMap(mapId);
+        // Nodes are placed by their top-left corner; aim at the middle.
+        if (r.focus) setCenter(r.focus.x + 100, r.focus.y + 40, { zoom: getZoom(), duration: 300 });
+      })
+      .catch(() => toast.error(i18n.t('ctxMenu.pasteSystemsFailed')));
+  }, [activeMapId, canEdit, setCenter, getZoom]);
+
+  // The middle of what's on screen, in map coordinates: where a Ctrl+V lands.
+  const viewCentre = useCallback(() => {
+    const r = wrapperRef.current?.getBoundingClientRect();
+    return r ? screenToFlowPosition({ x: r.left + r.width / 2, y: r.top + r.height / 2 }) : null;
+  }, [screenToFlowPosition]);
+
+  // Ctrl+C with systems selected copies them; Ctrl+V of a copy pastes it. Both
+  // leave text fields, and Ctrl+C with text selected, alone.
+  useEffect(() => {
+    if (isShareMode) return;
+    const typing = (el: EventTarget | null) => {
+      const t = el as HTMLElement | null;
+      return !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== 'c' && e.key !== 'C')) return;
+      if (typing(e.target) || (window.getSelection()?.toString() ?? '') !== '') return;
+      const ids = nodes.filter((n) => n.selected).map((n) => n.id);
+      if (ids.length === 0) return;
+      e.preventDefault();
+      copySelectedSystems(ids);
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      if (typing(e.target)) return;
+      const clip = parseClip(e.clipboardData?.getData('text') ?? '');
+      if (!clip) return;
+      e.preventDefault();
+      pasteClip(clip, viewCentre());
+    };
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('paste', onPaste);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('paste', onPaste);
+    };
+  }, [isShareMode, nodes, copySelectedSystems, pasteClip, viewCentre]);
+
+  // The pane menu's Paste reads the clipboard itself; a browser that won't
+  // allow that is told to press Ctrl+V instead.
+  const pasteFromMenu = useCallback((anchor: { x: number; y: number }) => {
+    const read = navigator.clipboard?.readText;
+    if (!read) { toast.info(i18n.t('ctxMenu.pasteUseKeys')); return; }
+    navigator.clipboard.readText()
+      .then((text) => {
+        const clip = parseClip(text);
+        if (clip) pasteClip(clip, anchor);
+        else toast.info(i18n.t('ctxMenu.pasteNoSystems'));
+      })
+      .catch(() => toast.info(i18n.t('ctxMenu.pasteUseKeys')));
+  }, [pasteClip]);
+
   const onPaneContextMenu = useCallback(
     (e: React.MouseEvent | MouseEvent) => {
       if (isShareMode) return;
@@ -1095,8 +1293,31 @@ export function MapCanvas() {
     setConnectSource(null);
   }, [setConnectSource]);
 
+  // "Send to characters…" sits under the waypoint items, only for an account
+  // with more than one character.
+  const hasAlts = accountLocations.byChar.size > 0;
+  const sendToItem = (eveSystemId: number, name: string) => (hasAlts ? [{
+    label: t('waypoint.sendTo'),
+    icon: <UsersThreeIcon size={16} weight="regular" color="#5a9af8" />,
+    action: () => useSendToStore.getState().open(eveSystemId, name),
+  }] : []);
+
   const ctxItems = (() => {
     if (!contextMenu) return [];
+
+    // "Copy systems": the selection if the menu was opened on it, else the one
+    // system clicked. Read access is enough, so it's offered either way.
+    const copyIds = contextMenu.selectedNodeIds?.length ? contextMenu.selectedNodeIds
+      : contextMenu.nodeId ? [contextMenu.nodeId] : [];
+    const copySystemsItem: ContextMenuItem[] = copyIds.length && !contextMenu.edgeId ? [{
+      label: t('ctxMenu.copySystems', { count: copyIds.length }),
+      icon: <CopyIcon size={16} weight="regular" />,
+      action: () => copySelectedSystems(copyIds),
+    }, {
+      label: t('ctxMenu.exportSystems', { count: copyIds.length }),
+      icon: <DownloadSimpleIcon size={16} weight="regular" />,
+      action: () => setExportIds(copyIds),
+    }] : [];
 
     // Without topology permission, hide every menu item that would mutate
     // systems or connections. Edges have no read-safe actions, so the menu
@@ -1117,6 +1338,8 @@ export function MapCanvas() {
             icon: <PathIcon size={16} weight="regular" color="#5a9af8" />,
             action: () => { addWaypoint(sys.eveSystemId!, sys.name).catch(() => {}); },
           },
+          ...copySystemsItem,
+          ...sendToItem(sys.eveSystemId, sys.name),
           {
             label: t('ctxMenu.jumpRangeFrom'),
             icon: <MapPinSimpleIcon size={16} weight="regular" color="#b57bff" />,
@@ -1161,6 +1384,12 @@ export function MapCanvas() {
         edgeSrc?.eveSystemId != null && edgeTgt?.eveSystemId != null
         && isDefiniteWormholeHop(edgeSrc.eveSystemId, edgeTgt.eveSystemId)
       );
+      // Stargate neighbours are joined by their gate, never an Ansiblex. And a
+      // real stargate can be neither removed nor retyped.
+      const gateNeighbours = edgeSrc?.eveSystemId != null && edgeTgt?.eveSystemId != null
+        && isKnownStargateAdjacent(edgeSrc.eveSystemId, edgeTgt.eveSystemId);
+      const lockedGate = isProtectedGate(conn, { systems });
+      const lockedTip = lockedGate ? t('connPanel.gateProtected') : undefined;
       const timeStatus  = conn?.timeStatus  ?? 'fresh';
       const massStatus  = conn?.massStatus  ?? 'stable';
       const eid = contextMenu.edgeId;
@@ -1168,8 +1397,14 @@ export function MapCanvas() {
         {
           label: t('ctxMenu.disconnect'),
           icon: <XIcon size={16} weight="regular" color="#e25a5a" />,
+          disabled: lockedGate,
+          tooltip: lockedTip,
           action: () => removeConnection(eid),
         },
+        // A real stargate can't be changed, so its menu is only the greyed
+        // Disconnect and the reason. Lifetime and mass only mean anything on a
+        // wormhole, so a gate / Ansiblex / cyno link doesn't offer them.
+        ...(lockedGate ? [] : [
         { separator: true as const },
         {
           label: t('ctxMenu.jumpType'),
@@ -1177,6 +1412,8 @@ export function MapCanvas() {
             {
               label: t('ctxMenu.jumpWormhole'),
               checked: connType === 'standard',
+              disabled: lockedGate,
+              tooltip: lockedTip,
               action: () => updateConnection(eid, { connectionType: 'standard' }),
             },
             {
@@ -1188,17 +1425,21 @@ export function MapCanvas() {
             {
               label: t('ctxMenu.jumpAnsiblex'),
               checked: connType === 'jumpgate',
-              disabled: touchesJspace && connType !== 'jumpgate',
+              disabled: lockedGate || ((touchesJspace || gateNeighbours) && connType !== 'jumpgate'),
+              tooltip: lockedTip,
               action: () => updateConnection(eid, { connectionType: 'jumpgate' }),
             },
             {
               label: t('ctxMenu.jumpCyno'),
               checked: connType === 'cyno',
-              disabled: touchesJspace && connType !== 'cyno',
+              disabled: lockedGate || (touchesJspace && connType !== 'cyno'),
+              tooltip: lockedTip,
               action: () => updateConnection(eid, { connectionType: 'cyno' }),
             },
           ],
         },
+        ]),
+        ...(connType !== 'standard' ? [] : [
         {
           label: t('ctxMenu.whLifetime'),
           submenu: (() => {
@@ -1283,6 +1524,7 @@ export function MapCanvas() {
             },
           ],
         },
+        ]),
       ];
     }
 
@@ -1307,7 +1549,6 @@ export function MapCanvas() {
       }] : [];
 
       const waypointItems = !multiSelected && sys?.eveSystemId ? [
-        { separator: true as const },
         {
           label: t('waypoint.setDestination'),
           icon: <MapPinSimpleIcon size={16} weight="regular" color="#3ddc84" />,
@@ -1318,6 +1559,9 @@ export function MapCanvas() {
           icon: <PathIcon size={16} weight="regular" color="#5a9af8" />,
           action: () => { addWaypoint(sys.eveSystemId!, sys.name).catch(() => {}); },
         },
+        ...sendToItem(sys.eveSystemId, sys.name),
+      ] : [];
+      const jumpRangeItems = !multiSelected && sys?.eveSystemId ? [
         {
           label: t('ctxMenu.jumpRangeFrom'),
           icon: <MapPinSimpleIcon size={16} weight="regular" color="#b57bff" />,
@@ -1331,7 +1575,6 @@ export function MapCanvas() {
       ] : [];
 
       const multiItems = multiSelected ? [
-        { separator: true as const },
         {
           label: t("ctxMenu.lockSelected", { count: selectedNodes.length }),
           icon: <LockIcon size={16} weight="regular" color="#f5c518" />,
@@ -1386,8 +1629,42 @@ export function MapCanvas() {
             },
       ] : [];
 
+      // "Route from here": route panes (Closest Systems, A0, scout exits...)
+      // count jumps from this system rather than from a character, e.g. an
+      // exit nobody is sitting in. Until cleared; single selection only.
+      const routeFromItem = !multiSelected && sys?.eveSystemId != null ? [
+        routeFromSystem?.eveSystemId === sys.eveSystemId
+          ? {
+              label: t('ctxMenu.stopRouteFromHere'),
+              icon:  <NavigationArrowIcon size={16} weight="regular" color="#5a9af8" />,
+              action: () => setRouteFromSystem(null),
+            }
+          : {
+              label: t('ctxMenu.routeFromHere'),
+              icon:  <NavigationArrowIcon size={16} weight="regular" color="#5a9af8" />,
+              action: () => {
+                setRouteFromSystem({ eveSystemId: sys.eveSystemId!, systemName: sys.name, systemClass: sys.systemClass });
+                routeTo({ id: sys.eveSystemId!, name: sys.name, end: 'from' });
+              },
+            },
+        // The other end: this system into the Route Planner's To field.
+        {
+          label:  t('ctxMenu.routeToHere'),
+          icon:   <NavigationArrowIcon size={16} weight="regular" color="#3ddc84" style={{ transform: 'scaleX(-1)' }} />,
+          action: () => routeTo({ id: sys.eveSystemId!, name: sys.name, end: 'to' }),
+        },
+      ] : [];
+
       // Display-only alias — rename the node on this map. Toggles to "Clear alias"
       // (restoring the real name) once one is set. The real name is untouched.
+      // Chain number by hand: to fix one, or number a system reached before
+      // numbering was on. Home has none.
+      const chainItem = !multiSelected && chainNumbering && sys && !sys.isHome ? [{
+        label: t('chainNumber.set'),
+        icon:  <HashIcon size={16} weight="regular" />,
+        action: () => setChainDialogFor(contextMenu.nodeId!),
+      }] : [];
+
       const aliasItem = !multiSelected ? [
         sys?.alias
           ? {
@@ -1554,7 +1831,7 @@ export function MapCanvas() {
         // `systems` each call means successive adds don't overlap each other.
         const cell = getPlacementCell();
         const direction = normalizePlacement(readUserSetting<string>('nexum.map.placement', 'east'));
-        const pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid);
+        const pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid, readPlacementPattern());
         const newId = addSystem(adj.name, adj.systemClass as SystemClass, pos, {
           eveSystemId: adj.eveSystemId,
           regionName:  adj.regionName,
@@ -1590,7 +1867,7 @@ export function MapCanvas() {
           // free slot around the source in the user's preferred direction.
           const cell = getPlacementCell();
           const direction = normalizePlacement(readUserSetting<string>('nexum.map.placement', 'east'));
-          const pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid);
+          const pos = findFreePosition(src.position, systems, cell.w || 220, cell.h || 120, PLACEMENT_GAP, direction, snapToGrid, readPlacementPattern());
           setConnectAdd({ nodeId: contextMenu.nodeId!, position: pos });
         },
       }] : [];
@@ -1601,66 +1878,84 @@ export function MapCanvas() {
         submenu: adjacentSubmenu(),
       }] : [];
 
-      return [
-        {
-          label: sys?.locked ? t('ctxMenu.unlockSystem') : t('ctxMenu.lockSystem'),
-          icon:  sys?.locked
-            ? <LockOpenIcon size={16} weight="regular" color="#f5c518" />
-            : <LockIcon     size={16} weight="regular" color="#f5c518" />,
-          action: () => lockSystem(contextMenu.nodeId!),
+      const lockItem: ContextMenuItem = {
+        label: sys?.locked ? t('ctxMenu.unlockSystem') : t('ctxMenu.lockSystem'),
+        icon:  sys?.locked
+          ? <LockOpenIcon size={16} weight="regular" color="#f5c518" />
+          : <LockIcon     size={16} weight="regular" color="#f5c518" />,
+        action: () => lockSystem(contextMenu.nodeId!),
+      };
+      const keepItem: ContextMenuItem = {
+        label: sys?.keep ? t('ctxMenu.unkeepSystem') : t('ctxMenu.keepSystem'),
+        icon:  <PushPinIcon size={16} weight={sys?.keep ? 'fill' : 'regular'} color="#5a9af8" />,
+        action: () => { if (sys) updateSystem(sys.id, { keep: !sys.keep }); },
+      };
+      const removeItem: ContextMenuItem[] = !sys?.locked ? [{
+        label: multiSelected ? t('ctxMenu.removeSystems', { count: selectedNodes.filter((n) => !systems.find((s) => s.id === n.id)?.locked).length }) : t('ctxMenu.removeSystem'),
+        icon: <XIcon size={16} weight="regular" color="#e25a5a" />,
+        action: () => {
+          if (multiSelected) {
+            selectedNodes
+              .filter((n) => !systems.find((s) => s.id === n.id)?.locked)
+              .forEach((n) => removeSystem(n.id));
+          } else {
+            removeSystem(contextMenu.nodeId!);
+          }
         },
-        ...(!sys?.locked ? [{
-          label: multiSelected ? t('ctxMenu.removeSystems', { count: selectedNodes.filter((n) => !systems.find((s) => s.id === n.id)?.locked).length }) : t('ctxMenu.removeSystem'),
-          icon: <XIcon size={16} weight="regular" color="#e25a5a" />,
-          action: () => {
-            if (multiSelected) {
-              selectedNodes
-                .filter((n) => !systems.find((s) => s.id === n.id)?.locked)
-                .forEach((n) => removeSystem(n.id));
-            } else {
-              removeSystem(contextMenu.nodeId!);
-            }
-          },
-        }] : []),
-        ...connectItem,
-        ...addConnectedItem,
-        ...homeItem,
-        ...copyNameItem,
-        ...aliasItem,
-        ...tagItem,
-        ...intelItem,
-        ...labelItem,
-        ...adjacentItem,
-        ...multiItems,
-        ...waypointItems,
+      }] : [];
+
+      // In groups, a divider between each; a group with nothing to offer
+      // (multi-select, w-space, no eve id...) is left out with its divider.
+      const groups: ContextMenuItem[][] = [
+        // The system's standing on the map
+        [...homeItem, lockItem, keepItem, ...multiItems],
+        // Linking it to others
+        [...connectItem, ...addConnectedItem, ...adjacentItem],
+        // Naming and marking it
+        [...aliasItem, ...chainItem, ...tagItem, ...intelItem, ...labelItem],
+        // Taking it elsewhere
+        [...copyNameItem, ...copySystemsItem],
+        // Travel
+        [...waypointItems, ...routeFromItem, ...jumpRangeItems],
+        // Removing it
+        removeItem,
       ];
+      return groups
+        .filter((g) => g.length > 0)
+        .flatMap((g, i) => (i === 0 ? g : [{ separator: true as const }, ...g]));
     }
 
-    // Orphans: systems with no *valid* connection — either no connection at all,
-    // or only broken (quarantined) ones. Home and locked systems are protected.
-    const orphanIds = systems
-      .filter((s) =>
-        !s.isHome && !s.locked &&
-        !connections.some((c) => !c.broken && (c.sourceId === s.id || c.targetId === s.id)),
-      )
-      .map((s) => s.id);
+    // Systems a pilot is in: you, anyone else viewing this map, your alts and
+    // your fleet. Both sweeps skip them. A hole whose only link expired is
+    // still where you're sitting, and deleting it under you loses its sigs.
+    // An alt that's logged off counts only in a wormhole, where it's parked and
+    // the system's sigs matter. Its last k-space system kept stale highsec
+    // stops (Autama) on the map that neither sweep would offer to remove.
+    const kspace = (s: typeof systems[number]) => KSPACE_CLASSES.has(s.systemClass);
+    const occupied = (s: typeof systems[number]) =>
+      s.id === currentSystemId ||
+      (s.eveSystemId != null && (
+        !!presenceBySystem.get(s.eveSystemId)?.length ||
+        !!accountLocations.bySystem.get(s.eveSystemId)?.some((c) => c.online || !kspace(s)) ||
+        !!heatFleet.bySystem.get(s.eveSystemId)?.length
+      ));
 
-    // Systems with no route back to home — a branch left behind when a chain
-    // collapsed, rather than anything still reachable.
     const homeSystem = systems.find((s) => s.isHome) ?? null;
-    const strandedIds = (() => {
-      if (!homeSystem) return [];
-      // Broken links still count as links here. "Broken" means re-scout, not
-      // gone, and this is a bulk delete — keeping a system that turns out to be
-      // reachable is far cheaper than wiping a live chain over one flagged hop.
+
+    // Systems reachable from home, over live links only or over every link.
+    const reachFromHome = (includeBroken: boolean): Set<string> => {
+      const reached = new Set<string>();
+      if (!homeSystem) return reached;
       const adj = new Map<string, string[]>();
       const link = (a: string, b: string) => {
         const list = adj.get(a);
         if (list) list.push(b); else adj.set(a, [b]);
       };
-      for (const c of connections) { link(c.sourceId, c.targetId); link(c.targetId, c.sourceId); }
-
-      const reached = new Set<string>([homeSystem.id]);
+      for (const c of connections) {
+        if (c.broken && !includeBroken) continue;
+        link(c.sourceId, c.targetId); link(c.targetId, c.sourceId);
+      }
+      reached.add(homeSystem.id);
       const queue = [homeSystem.id];
       for (let i = 0; i < queue.length; i++) {
         for (const next of adj.get(queue[i]) ?? []) {
@@ -1669,23 +1964,61 @@ export function MapCanvas() {
           queue.push(next);
         }
       }
-      // Locked systems are protected, same as the orphan sweep — locking one is
-      // how you say "leave this alone".
-      return systems.filter((sys) => !reached.has(sys.id) && !sys.locked).map((sys) => sys.id);
-    })();
+      return reached;
+    };
+    const reachedLive = reachFromHome(false);
+    const reachedAny  = reachFromHome(true);
+
+    // Orphans: systems with no *valid* connection — none at all, or only
+    // broken (scissored) ones — and systems behind a scissor: home reaches
+    // them only through a broken link. Paste over home's sigs and the chain
+    // past the severed hole goes too, though its own links are still live
+    // because nobody has scanned out there. Home, locked and occupied systems
+    // are protected.
+    // Kept, locked or named on your own watchlist: left alone. Only entries
+    // naming a system count; a rule like "every C5" would protect half the map.
+    const protectedSys = (s: MapSystem) => s.locked || !!s.keep || watchedNames.has(s.name.trim().toUpperCase());
+    const orphanIds = systems
+      .filter((s) =>
+        !s.isHome && !protectedSys(s) && !occupied(s) && (
+          !connections.some((c) => !c.broken && (c.sourceId === s.id || c.targetId === s.id)) ||
+          (reachedAny.has(s.id) && !reachedLive.has(s.id))
+        ),
+      )
+      .map((s) => s.id);
+
+    // Systems with no route back to home at all, not even through a scissored
+    // link — a branch left behind once a collapsed chain's links were cleaned
+    // up. Locked and occupied systems are protected, same as the orphan sweep —
+    // locking one is how you say "leave this alone".
+    const strandedIds = homeSystem
+      ? systems.filter((sys) => !reachedAny.has(sys.id) && !sys.isHome && !protectedSys(sys) && !occupied(sys)).map((sys) => sys.id)
+      : [];
 
     return [
-      {
-        label: t('ctxMenu.addSystem'),
-        icon: <PlusIcon size={16} weight="regular" />,
-        action: () => setPendingPosition({ x: contextMenu.flowX - 75, y: contextMenu.flowY - 40 }),
-      },
       {
         label: t('ctxMenu.selectAll'),
         icon: <SelectionAllIcon size={14} weight="regular" />,
         action: () => setNodes((ns) => ns.map((n) => ({ ...n, selected: true }))),
         disabled: nodes.length === 0,
       },
+      { separator: true as const },
+      {
+        label: t('ctxMenu.addSystem'),
+        icon: <PlusIcon size={16} weight="regular" />,
+        action: () => setPendingPosition({ x: contextMenu.flowX - 75, y: contextMenu.flowY - 40 }),
+      },
+      {
+        label: t('ctxMenu.importSystems'),
+        icon: <UploadSimpleIcon size={16} weight="regular" />,
+        action: () => setImportAt({ x: contextMenu.flowX, y: contextMenu.flowY }),
+      },
+      {
+        label: t('ctxMenu.pasteSystems'),
+        icon: <ClipboardTextIcon size={16} weight="regular" />,
+        action: () => pasteFromMenu({ x: contextMenu.flowX, y: contextMenu.flowY }),
+      },
+      { separator: true as const },
       {
         label: t('ctxMenu.optimizeConnections'),
         icon: <LinkSimpleIcon size={15} weight="regular" />,
@@ -1710,7 +2043,11 @@ export function MapCanvas() {
         disabled: orphanIds.length === 0,
       },
       {
-        label: t('ctxMenu.removeStranded', { count: strandedIds.length }),
+        // Without a home there's nothing to be cut off from; say so rather
+        // than a bare 0 that reads as "nothing to clean up".
+        label: homeSystem
+          ? t('ctxMenu.removeStranded', { count: strandedIds.length })
+          : t('ctxMenu.removeStrandedNoHome'),
         icon: <BroomIcon size={15} weight="regular" color="#e25a5a" />,
         action: () => {
           if (strandedIds.length === 0 || !homeSystem) return;
@@ -1727,7 +2064,9 @@ export function MapCanvas() {
 
   return (
     <HeatmapContext.Provider value={heatmapState}>
-    <div className="map-canvas" ref={wrapperRef}>
+    <PilotSightContext.Provider value={pilotSights}>
+    <div className="map-canvas" ref={wrapperRef} style={{ background: bgColor }}>
+      {bgImageLayer && <div className="map-canvas__image" style={bgImageLayer} aria-hidden="true" />}
       {/* connectOnClick={false}: React Flow joins a source handle to a target
           handle on CLICK by default. Easy Connect lays a full-node source
           handle over every system so you can drag from anywhere on it, which
@@ -1781,12 +2120,20 @@ export function MapCanvas() {
         zoomOnPinch={!invertZoom}
         deleteKeyCode={null}
       >
-        <Background
-          variant={snapToGrid ? BackgroundVariant.Lines : BackgroundVariant.Dots}
+        {showGrid && <Background
+          variant={gridLines ? BackgroundVariant.Lines : BackgroundVariant.Dots}
           gap={snapToGrid ? 20 : 24}
-          size={snapToGrid ? 1 : 1}
-          color={snapToGrid ? '#1a2240' : '#1a2040'}
-        />
+          // Snap dots mark the snap points, so they need to read clearly; the
+          // plain background dots (snap off) stay faint.
+          size={gridDots ? SNAP_DOT_SIZE : 1}
+          // The default offset lines the Lines grid up with the snap points but
+          // leaves dots half a cell off them. React Flow shifts the pattern by
+          // the offset, falling back to half the gap when it's 0, and draws a dot
+          // `radius` in from its tile's corner. An offset of the radius puts the
+          // dot centres on the snap points.
+          offset={gridDots ? SNAP_DOT_SIZE / 2 : undefined}
+          color={gridColor}
+        />}
         <Controls position={controlsPosition}>
           <ControlButton
             onClick={centerOnMe}
@@ -1795,6 +2142,14 @@ export function MapCanvas() {
             aria-label={t('mapControls.centerOnMe')}
           >
             <CrosshairSimpleIcon size={14} weight="bold" />
+          </ControlButton>
+          <ControlButton
+            onClick={() => setKeyOpen((o) => !o)}
+            title={t('mapKey.title')}
+            aria-label={t('mapKey.title')}
+            aria-expanded={keyOpen}
+          >
+            <QuestionIcon size={14} weight="bold" />
           </ControlButton>
         </Controls>
         {showMinimap && (
@@ -1816,8 +2171,8 @@ export function MapCanvas() {
               );
             }}
             style={{
-              background: '#0d1117',
-              border: '3px solid #1e2740',
+              background: 'var(--surface-well)',
+              border: '3px solid var(--border)',
               borderRadius: '8px',
               // The sidebar opens from the right and overlaps anything in
               // the right two corners; left-anchored minimaps don't need
@@ -1832,6 +2187,8 @@ export function MapCanvas() {
 
       {showCanvasHint && <div className="map-canvas__hint">{t('ctxMenu.canvasHint')}</div>}
 
+      {keyOpen && <MapKey onClose={closeKey} side={controlsPosition === 'bottom-right' ? 'right' : 'left'} />}
+
       {contextMenu && (
         <ContextMenu
           x={contextMenu.screenX}
@@ -1844,6 +2201,7 @@ export function MapCanvas() {
       {pendingPosition && (
         <AddSystemModal position={pendingPosition} onClose={() => setPendingPosition(null)} />
       )}
+      <SendToCharactersModal />
       {connectAdd && (
         <AddSystemModal
           position={connectAdd.position}
@@ -1888,6 +2246,40 @@ export function MapCanvas() {
         );
       })()}
 
+      {chainDialogFor && (() => {
+        const sys = systems.find((s) => s.id === chainDialogFor);
+        if (!sys) return null;
+        return (
+          <PromptModal
+            title={t('chainNumber.setTitle')}
+            message={t('chainNumber.setMessage', { name: systemDisplayName(sys) })}
+            defaultValue={sys.chainLabel ?? ''}
+            placeholder="51"
+            confirmLabel={t('actions.save')}
+            onConfirm={(value) => {
+              const v = value.trim();
+              if (v && !CHAIN_LABEL_RE.test(v)) { toast.error(t('chainNumber.invalid')); return; }
+              const id = chainDialogFor;
+              setChainDialogFor(null);
+              if ((v || null) === (sys.chainLabel ?? null)) return;
+              // Straight to the server, not the offline queue: a number in use
+              // is refused and mustn't be retried. The chain beneath it moves
+              // (or goes) on the server and arrives as live updates.
+              api(`/api/maps/${activeMapId}/systems/${id}`, {
+                method: 'PATCH', body: JSON.stringify({ chainLabel: v || null }),
+              }).then(() => {
+                useMapStore.getState().applyRemote({ type: 'system.update', id, updates: { chainLabel: v || null } });
+              }).catch((err: unknown) => {
+                const key = !(err instanceof ApiError) || err.status !== 409 ? 'chainNumber.saveFailed'
+                  : err.code === 'chain_label_beneath_own' ? 'chainNumber.beneathOwn' : 'chainNumber.inUse';
+                toast.error(t(key, { label: v, from: sys.chainLabel ?? '' }));
+              });
+            }}
+            onCancel={() => setChainDialogFor(null)}
+          />
+        );
+      })()}
+
       {aliasDialogFor && (() => {
         const sys = systems.find((s) => s.id === aliasDialogFor);
         if (!sys) return null;
@@ -1910,6 +2302,7 @@ export function MapCanvas() {
             count: strandedConfirm.ids.length,
             home:  strandedConfirm.home,
           })}
+          items={namesOf(strandedConfirm.ids)}
           onConfirm={() => {
             strandedConfirm.ids.forEach((id) => removeSystem(id));
             setStrandedConfirm(null);
@@ -1918,9 +2311,29 @@ export function MapCanvas() {
         />
       )}
 
+      {importAt && activeMapId && (
+        <ImportSystemsModal mapId={activeMapId} anchor={importAt} onClose={() => setImportAt(null)} />
+      )}
+      {exportIds && activeMapId && (
+        <ExportSystemsModal mapId={activeMapId} systemIds={exportIds} onClose={() => setExportIds(null)} />
+      )}
+      {keyDeleteConfirm && (
+        <ConfirmModal
+          message={keyDeleteConfirm.name
+            ? t('ctxMenu.keyDeleteConfirmOne', { name: keyDeleteConfirm.name })
+            : t('ctxMenu.keyDeleteConfirmMany', { count: keyDeleteConfirm.ids.length })}
+          onConfirm={() => {
+            keyDeleteConfirm.ids.forEach((id) => removeSystem(id));
+            setKeyDeleteConfirm(null);
+          }}
+          onCancel={() => setKeyDeleteConfirm(null)}
+          onDontAskAgain={() => setConfirmKeyDelete(false)}
+        />
+      )}
       {orphanConfirm && (
         <ConfirmModal
           message={t('ctxMenu.removeOrphansConfirm', { count: orphanConfirm.ids.length })}
+          items={namesOf(orphanConfirm.ids)}
           onConfirm={() => {
             orphanConfirm.ids.forEach((id) => removeSystem(id));
             setOrphanConfirm(null);
@@ -1929,6 +2342,7 @@ export function MapCanvas() {
         />
       )}
     </div>
+    </PilotSightContext.Provider>
     </HeatmapContext.Provider>
   );
 }

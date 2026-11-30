@@ -6,12 +6,16 @@ import { WALLET_SCOPE } from '../services/iskDonations.js';
 import { encryptToken } from '../utils/tokenCrypto.js';
 import { createLogger } from '../utils/logger.js';
 import { esiFetch } from '../utils/esi.js';
-import { refreshStandingsForUser } from '../services/standings.js';
+import { forgetPersonalStandings, refreshStandingsForUser } from '../services/standings.js';
+import { forgetCharacterCaches } from './character.js';
 import { syncCorpStructures } from '../services/structureSync.js';
 import { syncStructureReaders } from '../services/structureReaderSync.js';
-import { scopesFor, missingExtras, scopesFromClaim, isExtraKey } from '../scopes.js';
+import { scopesFor, missingExtras, scopesFromClaim, isExtraKey, groupsForUi, groupsRequested } from '../scopes.js';
+import { SCOPE, hasScope, scopesFromAccessToken } from '../utils/esiScopes.js';
 import { isLoginPermitted, standingsPermitLogin } from '../services/accessGrants.js';
 import { seedDemoMap } from '../services/demoMap.js';
+import { settingsSiblings, shareableEntries, setShareSettings } from '../services/sharedSettings.js';
+import { publishToUsers } from '../services/userEvents.js';
 import { applyPrefsToNewUser, orgScopeFor, readDefaults, resolveReadScope } from '../services/uiDefaults.js';
 
 const log = createLogger('auth');
@@ -28,26 +32,29 @@ const EVE_TOKEN_URL = 'https://login.eveonline.com/v2/oauth/token';
 
 // Login scopes live in src/scopes.ts: the member set is requested at every
 // login; extras are assigned per character by an admin and picked up via
-// GET /auth/elevate.
+// GET /auth/elevate. Upstream's SSO_SCOPES_MODE (every scope, or a picker the
+// pilot unticks groups in: services/ssoScopes.ts) is not used on this fork, so
+// a ?groups= on the login URL is ignored; what upstream records and checks
+// about the scopes a token carries (users.esi_scopes) is used as-is.
 // Scopes a deployment opts into AFTER enabling them on its own EVE application.
 // They can never be added to the list above: requesting a scope the application
 // doesn't have makes SSO reject the entire authorize request with invalid_scope,
 // so an unconditional addition would lock every user out of every deployment on
 // upgrade — not degrade a feature, break the door. Off by default; each feature
 // behind one degrades to its pre-existing behaviour while it's off.
-function ssoScopes(): string {
-  return scopesFor([], config.cloneScope).join(' ');
+function ssoScopes(): string[] {
+  return scopesFor([], config.cloneScope);
 }
 
 // Build the SSO authorize redirect with a fresh CSRF state and send the user.
-function beginSso(req: Request, res: Response, scope: string = ssoScopes()): void {
+function beginSso(req: Request, res: Response, scopes: readonly string[] = ssoScopes()): void {
   const state = randomBytes(32).toString('hex');
   req.session.oauthState = state;
   const params = new URLSearchParams({
     response_type: 'code',
     redirect_uri:  CALLBACK_URL,
     client_id:     CLIENT_ID,
-    scope,
+    scope:         scopes.join(' '),
     state,
   });
   req.session.save((err) => {
@@ -73,7 +80,28 @@ async function ensureOwnerId(req: Request): Promise<number | null> {
 authRouter.get('/login', (req, res) => {
   // A normal login must never carry an add-character link from a stale session.
   delete req.session.addCharacterOwnerId;
+  delete req.session.scopeChange;
+  delete req.session.scopeReturn;
   beginSso(req, res);
+});
+
+// GET /auth/scope-options -- what upstream's access dialog draws: the mode, and
+// each scope group a login asks for. Public: the landing page needs it before
+// anyone is signed in. On this fork the mode is always 'all' (nothing to
+// untick) and the list is what THIS login would be asked for: the member
+// groups, plus the groups behind the extras an admin assigned to the signed-in
+// character.
+authRouter.get('/scope-options', async (req, res) => {
+  let extras: string[] = [];
+  if (req.session.userId) {
+    const { rows } = await db.query<{ extra_scopes: string[] | null }>(
+      `SELECT extra_scopes FROM users WHERE id = $1`, [req.session.userId]).catch(() => ({ rows: [] }));
+    extras = rows[0]?.extra_scopes ?? [];
+  }
+  res.json({
+    mode:   'all',
+    groups: groupsRequested(extras, config.cloneScope).map((id) => ({ id, optional: false })),
+  });
 });
 
 // GET /auth/add-character — link another character to the current account.
@@ -85,7 +113,15 @@ authRouter.get('/add-character', async (req, res) => {
     res.redirect(`${FRONTEND_URL}?error=not_authenticated`);
     return;
   }
+  // ?intent=change: re-authorising a character already on the account
+  // (upstream's "Needs X. Enable" prompt ends here). On this fork that is the
+  // elevate round trip whenever the active character has extras assigned; with
+  // none it is a plain re-login with the member set, reported as "access
+  // updated" rather than "character added".
+  delete req.session.scopeReturn;
+  if (req.query.intent === 'change' && await beginElevate(req, res)) return;
   req.session.addCharacterOwnerId = ownerId;
+  req.session.scopeChange = req.query.intent === 'change';
   beginSso(req, res);
 });
 
@@ -96,17 +132,45 @@ authRouter.get('/add-character', async (req, res) => {
 // standings, in-game windows or fleet access afterwards.
 authRouter.get('/elevate', async (req, res) => {
   if (!req.session.userId) { res.redirect(`${FRONTEND_URL}?error=not_authenticated`); return; }
+  delete req.session.scopeReturn;
+  if (!await beginElevate(req, res)) res.redirect(`${FRONTEND_URL}?elevate_error=nothing_assigned`);
+});
+
+// Start the elevate round trip for the active character. False (and nothing
+// sent) when no extras are assigned to it.
+async function beginElevate(req: Request, res: Response): Promise<boolean> {
   const { rows } = await db.query<{ extra_scopes: string[] | null }>(
     `SELECT extra_scopes FROM users WHERE id = $1`, [req.session.userId]);
   const extras = (rows[0]?.extra_scopes ?? []).filter(isExtraKey);
-  if (!extras.length) { res.redirect(`${FRONTEND_URL}?elevate_error=nothing_assigned`); return; }
+  if (!extras.length) return false;
+  delete req.session.addCharacterOwnerId;
+  delete req.session.scopeChange;
   req.session.elevateFlow = true;
-  beginSso(req, res, scopesFor(extras, config.cloneScope).join(' '));
+  beginSso(req, res, scopesFor(extras, config.cloneScope));
+  return true;
+}
+
+// GET /auth/invite-mail-access -- admin only. Upstream's access page links here
+// when the invite mail finds the character cannot open an EVE mail window. On
+// this fork that scope is the 'windows' extra, so the admin assigns it to their
+// own character (the same thing as ticking it in Admin › Users) and goes
+// through the elevate round trip, coming back to the access page.
+authRouter.get('/invite-mail-access', async (req, res) => {
+  const role = req.session.role;
+  if (!req.session.userId || !(role === 'admin' || role === 'alliance_admin')) {
+    res.redirect(`${FRONTEND_URL}?error=not_authenticated`);
+    return;
+  }
+  await db.query(
+    `UPDATE users SET extra_scopes = array_append(extra_scopes, 'windows'), updated_at = NOW()
+      WHERE id = $1 AND NOT ('windows' = ANY(extra_scopes))`, [req.session.userId]);
+  req.session.scopeReturn = 'admin';
+  await beginElevate(req, res);
 });
 
 // Finish an elevate round trip: the SAME character must come back, and only
 // the stored token and its scope list change — the session is untouched.
-async function completeElevateAuth(code: string, req: Request, res: Response): Promise<void> {
+async function completeElevateAuth(code: string, req: Request, res: Response, returnPath = ''): Promise<void> {
   const tokenRes = await fetch(EVE_TOKEN_URL, {
     method: 'POST',
     headers: {
@@ -126,26 +190,36 @@ async function completeElevateAuth(code: string, req: Request, res: Response): P
     return;
   }
   const granted = scopesFromClaim(claims.scp);
+  // granted_scopes is the fork's record, esi_scopes upstream's (the one every
+  // ESI call is checked against); both describe this same token.
   await db.query(
-    `UPDATE users SET access_token = $1, refresh_token = $2, token_expires_at = $3, granted_scopes = $4, updated_at = NOW()
+    `UPDATE users SET access_token = $1, refresh_token = $2, token_expires_at = $3, granted_scopes = $4,
+            esi_scopes = $6, updated_at = NOW()
       WHERE id = $5`,
     [encryptToken(tokens.access_token), encryptToken(tokens.refresh_token),
-     new Date(Date.now() + tokens.expires_in * 1000), granted.join(' '), req.session.userId],
+     new Date(Date.now() + tokens.expires_in * 1000), granted.join(' '), req.session.userId, granted],
   );
+  // An extra can have been taken away since the last elevation: whatever was
+  // read under it goes, as it does on upstream's "access updated" login.
+  forgetCharacterCaches(req.session.userId!, characterId);
+  if (!hasScope(granted, SCOPE.charContacts)) {
+    await forgetPersonalStandings(characterId)
+      .catch((err) => log.error('forgetting personal standings failed:', err));
+  }
   // The new token may unlock the structure sync and standings right away.
   void syncCorpStructures(req.session.userId!, { force: true }).catch(() => undefined);
   // The structures extra also makes this character a jump-bridge reader.
   if (granted.includes('esi-corporations.read_structures.v1')) void syncStructureReaders().catch(() => undefined);
   void refreshStandingsForUser({
     userId: req.session.userId!, characterId, corpId: req.session.userCorpId ?? null,
-    allianceId: req.session.userAllianceId ?? null, accessToken: tokens.access_token,
+    allianceId: req.session.userAllianceId ?? null, accessToken: tokens.access_token, scopes: granted,
   }).catch(() => undefined);
-  res.redirect(`${FRONTEND_URL}?elevated=1`);
+  res.redirect(`${FRONTEND_URL}${returnPath}?elevated=1`);
 }
 
 // GET /auth/wallet-reader — admin-only authorisation of the corp wallet reader
 // used by ISK-for-maps. A separate errand from logging in: it asks for ONE extra
-// scope, and that scope stays out of ssoScopes() so no ordinary user is ever
+// scope, and that scope stays out of the login scopes so no ordinary user is ever
 // prompted for wallet access (and a deployment whose EVE application lacks the
 // scope can't have every login broken by it).
 authRouter.get('/wallet-reader', async (req, res) => {
@@ -334,14 +408,22 @@ authRouter.get('/callback', async (req, res) => {
   if (req.session.elevateFlow) {
     delete req.session.elevateFlow;
     if (!req.session.userId) { res.redirect(`${FRONTEND_URL}?error=not_authenticated`); return; }
-    await completeElevateAuth(code, req, res);
+    const elevateReturn = req.session.scopeReturn === 'admin' ? '/admin/access' : '';
+    delete req.session.scopeReturn;
+    await completeElevateAuth(code, req, res, elevateReturn);
     return;
   }
 
   // Captured before any session.regenerate(): if set, this SSO round-trip is
   // an authenticated "add character" link, not a fresh login.
   const addCharacterOwnerId = req.session.addCharacterOwnerId;
+  const scopeChange = req.session.scopeChange === true;
+  // Where a re-authorisation started, so the pilot goes back there: only the
+  // admin page's invite-mail access sets it.
+  const returnPath = req.session.scopeReturn === 'admin' ? '/admin/access' : '';
   delete req.session.addCharacterOwnerId;
+  delete req.session.scopeChange;
+  delete req.session.scopeReturn;
 
   // Failure redirect target. For an add-character attempt the pilot is still
   // logged in (as their active character), so they land on the app, not the
@@ -382,7 +464,6 @@ authRouter.get('/callback', async (req, res) => {
     const jwtPayload = JSON.parse(
       Buffer.from(tokens.access_token.split('.')[1], 'base64url').toString('utf8'),
     ) as { sub: string; name: string; scp?: string | string[] };
-    const grantedScopes = scopesFromClaim(jwtPayload.scp).join(' ');
 
     // sub format: "CHARACTER:EVE:12345678"
     const characterId = parseInt(jwtPayload.sub.split(':')[2], 10);
@@ -435,6 +516,13 @@ authRouter.get('/callback', async (req, res) => {
     }
 
     const expiresAt = new Date(Date.now() + tokens.expires_in * 1000);
+    // What this login actually granted; replaces the stored list. On this fork
+    // a login only ever carries the member set, so a character with extras is
+    // back to "awaiting re-login" until it goes through /auth/elevate again.
+    // Kept twice: esi_scopes is upstream's record (every ESI call is checked
+    // against it), granted_scopes the fork's (admin table, structure readers).
+    const grantedScopes = scopesFromAccessToken(tokens.access_token);
+    const grantedScopesText = (grantedScopes ?? scopesFromClaim(jwtPayload.scp)).join(' ');
 
     // Role policy:
     //   - Solo mode (no CORP_ID / ALLIANCE_ID set): no admin tooling matters
@@ -461,14 +549,15 @@ authRouter.get('/callback', async (req, res) => {
       : isAdminChar ? bootstrapRole
       : (invitedRole ?? config.defaultUserRole);
 
-    const { rows } = await db.query<{ id: number; role: string; blocked: boolean; inserted: boolean }>(
-      `INSERT INTO users (character_id, character_name, access_token, refresh_token, token_expires_at, role, corp_id, alliance_id, last_login_at, granted_scopes)
-       VALUES ($1, $2, $3, $4, $5, $6, $8, $10, NOW(), $12)
+    const { rows } = await db.query<{ id: number; role: string; blocked: boolean; inserted: boolean; extra_scopes: string[] | null }>(
+      `INSERT INTO users (character_id, character_name, access_token, refresh_token, token_expires_at, role, corp_id, alliance_id, last_login_at, esi_scopes, granted_scopes)
+       VALUES ($1, $2, $3, $4, $5, $6, $8, $10, NOW(), $12, $13)
        ON CONFLICT (character_id) DO UPDATE SET
          character_name   = EXCLUDED.character_name,
          access_token     = EXCLUDED.access_token,
          refresh_token    = EXCLUDED.refresh_token,
          token_expires_at = EXCLUDED.token_expires_at,
+         esi_scopes       = COALESCE(EXCLUDED.esi_scopes, users.esi_scopes),
          granted_scopes   = EXCLUDED.granted_scopes,
          last_login_at    = NOW(),
          corp_id          = COALESCE($8::int,  users.corp_id),
@@ -486,9 +575,10 @@ authRouter.get('/callback', async (req, res) => {
        -- from a returning login, which decides whether the org's default layout
        -- is applied (it seeds an account at creation and never touches one
        -- that already exists -- the same rule the invited role above follows).
-       RETURNING id, role, blocked, (xmax = 0) AS inserted`,
+       RETURNING id, role, blocked, (xmax = 0) AS inserted, extra_scopes`,
       [characterId, jwtPayload.name, encryptToken(tokens.access_token), encryptToken(tokens.refresh_token), expiresAt,
-       defaultRole, config.adminCharId, userCorpId, !config.restrictedMode, userAllianceId, bootstrapRole, grantedScopes],
+       defaultRole, config.adminCharId, userCorpId, !config.restrictedMode, userAllianceId, bootstrapRole,
+       grantedScopes, grantedScopesText],
     );
 
     const userId = rows[0].id;
@@ -503,12 +593,26 @@ authRouter.get('/callback', async (req, res) => {
       return;
     }
 
+    // A login can carry fewer scopes than before ("Change what nexum can
+    // access"). Whatever was read under the old ones goes: cached clones and
+    // ship, and stored personal contacts when those are no longer allowed.
+    // Fork: a login never carries the standings extra, so a character that is
+    // assigned it keeps its stored contacts until it elevates again; they are
+    // only dropped once the extra itself is gone.
+    forgetCharacterCaches(userId, characterId);
+    if (grantedScopes && !hasScope(grantedScopes, SCOPE.charContacts)
+        && !(rows[0].extra_scopes ?? []).includes('standings')) {
+      await forgetPersonalStandings(characterId)
+        .catch((err) => log.error('forgetting personal standings failed:', err));
+    }
+
     // Fire-and-forget standings refresh. Raw access token (not the
     // encrypted-at-rest version) since it's already in memory; the service
     // swallows its own errors so a bad ESI response never breaks the flow.
     const kickStandings = () => refreshStandingsForUser({
       userId, characterId, corpId: userCorpId, allianceId: userAllianceId,
       accessToken: tokens.access_token,
+      scopes:      grantedScopes,
     }).catch((err) => log.error('standings refresh kickoff failed:', err));
 
     // Fire-and-forget corp-structures sync (TTL-gated, role- and scope-gated
@@ -531,7 +635,7 @@ authRouter.get('/callback', async (req, res) => {
       await new Promise<void>((resolve, reject) => { req.session.save((err) => err ? reject(err) : resolve()); });
       kickStandings();
       kickStructures();
-      res.redirect(`${FRONTEND_URL}?added=${encodeURIComponent(jwtPayload.name)}`);
+      res.redirect(`${FRONTEND_URL}${returnPath}?${scopeChange ? 'access_updated' : 'added'}=${encodeURIComponent(jwtPayload.name)}`);
       return;
     }
 
@@ -704,19 +808,46 @@ authRouter.get('/org', (_req, res) => {
 });
 
 // GET /auth/me
+/** The languages the app ships (web/src/i18n). */
+const UI_LANGS = new Set(['en', 'de', 'nl', 'fr', 'es', 'pt', 'zh', 'ko', 'ja', 'ru']);
+
+/**
+ * Note that a pilot opened Nexum, for the anonymous usage counts (active users,
+ * desktop users, languages: services/telemetry.ts). At most once an hour per
+ * pilot; best-effort, never holds up /me.
+ */
+function touchActivity(userId: number, desktop: boolean, lang: string | undefined): void {
+  const l = (lang ?? '').trim().slice(0, 2).toLowerCase();
+  db.query(
+    `UPDATE users
+        SET last_active_at  = NOW(),
+            last_desktop_at = CASE WHEN $2 THEN NOW() ELSE last_desktop_at END,
+            ui_lang         = COALESCE($3, ui_lang)
+      WHERE id = $1
+        AND (last_active_at IS NULL OR last_active_at < NOW() - interval '1 hour'
+             OR ($2 AND (last_desktop_at IS NULL OR last_desktop_at < NOW() - interval '1 hour'))
+             OR ui_lang IS DISTINCT FROM COALESCE($3, ui_lang))`,
+    [userId, desktop, UI_LANGS.has(l) ? l : null],
+  ).catch(() => { /* best-effort */ });
+}
+
 authRouter.get('/me', async (req, res) => {
   if (!req.session.userId) {
     res.json({ user: null });
     return;
   }
+  touchActivity(req.session.userId, req.get('x-nexum-desktop') === '1', req.get('x-nexum-lang'));
 
-  // Hot path: prefs cached in session by login / PATCH. Only fall back to the
-  // DB for pre-existing sessions that predate this caching change.
+  // Prefs are read from the DB every time rather than from the session copy:
+  // with shared settings another character (another session) can change them,
+  // and the session copy would never hear about it. One primary-key read.
   let prefs = req.session.prefs;
   let role  = req.session.role ?? 'readonly';
-  if (!prefs) {
-    const { rows } = await db.query<{ compact_mode: boolean; snap_to_grid: boolean; show_minimap: boolean; uniform_size: boolean; show_statics: boolean; easy_connect: boolean; connection_thickness: string; route_mode: string; ui_zoom: string; ui_settings: Record<string, unknown>; panel_order: string[]; role: string }>(
-      `SELECT compact_mode, snap_to_grid, show_minimap, uniform_size, show_statics, easy_connect, connection_thickness, route_mode, ui_zoom, ui_settings, panel_order, role FROM users WHERE id = $1`,
+  let shareSettings = false;
+  {
+    const { rows } = await db.query<{ compact_mode: boolean; snap_to_grid: boolean; show_minimap: boolean; uniform_size: boolean; show_statics: boolean; easy_connect: boolean; connection_thickness: string; route_mode: string; ui_zoom: string; ui_settings: Record<string, unknown>; panel_order: string[]; role: string; share_settings: boolean | null }>(
+      `SELECT u.compact_mode, u.snap_to_grid, u.show_minimap, u.uniform_size, u.show_statics, u.easy_connect, u.connection_thickness, u.route_mode, u.ui_zoom, u.ui_settings, u.panel_order, u.role, o.share_settings
+         FROM users u LEFT JOIN owners o ON o.id = u.owner_id WHERE u.id = $1`,
       [req.session.userId],
     );
     const row = rows[0];
@@ -733,16 +864,20 @@ authRouter.get('/me', async (req, res) => {
       uiSettings:  row?.ui_settings ?? {},
       panelOrder:  row?.panel_order  ?? ['notes', 'signatures'],
     };
-    role = (row?.role as 'alliance_admin' | 'admin' | 'full' | 'edit' | 'contributor' | 'readonly') ?? 'readonly';
+    shareSettings = row?.share_settings ?? false;
+    if (!req.session.role) {
+      role = (row?.role as 'alliance_admin' | 'admin' | 'full' | 'edit' | 'contributor' | 'readonly') ?? 'readonly';
+      req.session.role = role;
+    }
     req.session.prefs = prefs;
-    req.session.role  = role;
   }
 
   // Last known system is dynamic (updated as the pilot jumps), so it's read
   // fresh from the DB rather than the session prefs cache. Joined to
   // solar_systems for a ready-to-render name + class.
-  const { rows: lksRows } = await db.query<{ id: number | null; name: string | null; systemClass: string | null; at: string | null }>(
-    `SELECT u.last_known_system_id AS id, s.name, s.class AS "systemClass", u.last_known_system_at AS at
+  const { rows: lksRows } = await db.query<{ id: number | null; name: string | null; systemClass: string | null; at: string | null; esiScopes: string[] | null }>(
+    `SELECT u.last_known_system_id AS id, s.name, s.class AS "systemClass", u.last_known_system_at AS at,
+            u.esi_scopes AS "esiScopes"
      FROM users u LEFT JOIN solar_systems s ON s.id = u.last_known_system_id
      WHERE u.id = $1`,
     [req.session.userId],
@@ -763,9 +898,9 @@ authRouter.get('/me', async (req, res) => {
   // All characters linked to this account, for the character switcher.
   const ownerId = await ensureOwnerId(req);
   const { rows: charRows } = ownerId != null
-    ? await db.query<{ id: number; characterId: number; characterName: string; role: string; corpId: number | null; blocked: boolean; lksId: number | null; lksName: string | null; lksClass: string | null }>(
+    ? await db.query<{ id: number; characterId: number; characterName: string; role: string; corpId: number | null; blocked: boolean; lksId: number | null; lksName: string | null; lksClass: string | null; esiScopes: string[] | null; extraScopes: string[] | null }>(
         `SELECT u.id, u.character_id AS "characterId", u.character_name AS "characterName", u.role,
-                u.corp_id AS "corpId", u.blocked,
+                u.corp_id AS "corpId", u.blocked, u.esi_scopes AS "esiScopes", u.extra_scopes AS "extraScopes",
                 u.last_known_system_id AS "lksId", s.name AS "lksName", s.class AS "lksClass"
          FROM users u LEFT JOIN solar_systems s ON s.id = u.last_known_system_id
          WHERE u.owner_id = $1 ORDER BY u.character_name`,
@@ -782,6 +917,11 @@ authRouter.get('/me', async (req, res) => {
     lastKnownSystemName: c.lksName,
     lastKnownSystemClass: c.lksClass,
     active:              c.id === req.session.userId,
+    // The scope groups this character has granted in full (all of them until
+    // its scopes are recorded). Drives the "Needs X. Enable" states. Fork: a
+    // group behind an extra the character is not assigned counts as held, so
+    // nobody is prompted for access only an admin can hand out (scopes.ts).
+    scopeGroups:         groupsForUi(c.esiScopes, c.extraScopes ?? []),
   }));
 
   // Cheap: one indexed read on a two-column key, and only for a member who has
@@ -805,8 +945,14 @@ authRouter.get('/me', async (req, res) => {
       role,
       ownerId,
       characters,
+      // The account's characters share one set of settings.
+      shareSettings,
       lastKnownSystem,
       corpMode:      config.corpMode,
+      // How logins choose scopes ('all' = no picker; always, on this fork), and
+      // which scope groups the signed-in character holds (see characters above).
+      scopeMode:     'all',
+      scopeGroups:   groupsForUi(lk?.esiScopes ?? null, extraScopes),
       allianceMode:  config.allianceMode,
       compactMode:   prefs.compactMode,
       snapToGrid:    prefs.snapToGrid,
@@ -857,7 +1003,7 @@ authRouter.patch('/preferences', async (req, res) => {
   if (!req.session.userId) { res.status(401).json({ error: 'Not authenticated' }); return; }
   const { compactMode, snapToGrid, showMinimap, uniformSize, showStatics, easyConnect, connectionThickness, routeMode, uiZoom, panelOrder } = req.body as { compactMode?: boolean; snapToGrid?: boolean; showMinimap?: boolean; uniformSize?: boolean; showStatics?: boolean; easyConnect?: boolean; connectionThickness?: string; routeMode?: string; uiZoom?: number; panelOrder?: unknown };
   const VALID_THICKNESS = new Set(['thin', 'standard', 'thick', 'extra']);
-  const VALID_ROUTE_MODE = new Set(['shortest', 'secure']);
+  const VALID_ROUTE_MODE = new Set(['shortest', 'secure', 'safer']);
 
   const sets: string[] = [];
   const vals: unknown[] = [];
@@ -888,9 +1034,31 @@ authRouter.patch('/preferences', async (req, res) => {
   if (!sets.length) { res.status(400).json({ error: 'Nothing to update' }); return; }
 
   await db.query(
-    `UPDATE users SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $${vals.length + 1}`,
+    `UPDATE users SET ${sets.join(', ')}, updated_at = NOW(), settings_updated_at = NOW() WHERE id = $${vals.length + 1}`,
     [...vals, req.session.userId],
   );
+  // Shared settings: the same change on every linked character, then pushed to
+  // their open tabs (and this character's other tabs and devices).
+  const siblings = await settingsSiblings(req.session.userId);
+  if (siblings.length) {
+    await db.query(
+      `UPDATE users SET ${sets.join(', ')}, updated_at = NOW() WHERE id = ANY($${vals.length + 1}::int[])`,
+      [...vals, siblings],
+    );
+  }
+  const applied: Record<string, unknown> = {};
+  if (typeof compactMode === 'boolean') applied.compactMode = compactMode;
+  if (typeof snapToGrid  === 'boolean') applied.snapToGrid  = snapToGrid;
+  if (typeof showMinimap === 'boolean') applied.showMinimap = showMinimap;
+  if (typeof uniformSize === 'boolean') applied.uniformSize = uniformSize;
+  if (typeof showStatics === 'boolean') applied.showStatics = showStatics;
+  if (typeof easyConnect === 'boolean') applied.easyConnect = easyConnect;
+  if (typeof connectionThickness === 'string' && VALID_THICKNESS.has(connectionThickness)) applied.connectionThickness = connectionThickness;
+  if (typeof routeMode === 'string' && VALID_ROUTE_MODE.has(routeMode)) applied.routeMode = routeMode;
+  if (typeof uiZoom === 'number' && Number.isFinite(uiZoom)) applied.uiZoom = Math.min(1.5, Math.max(0.8, uiZoom));
+  if (Array.isArray(panelOrder)) applied.panelOrder = panelOrder;
+  publishToUsers([req.session.userId, ...siblings],
+    { type: 'prefs.changed', prefs: applied, actor: req.get('x-client-id') ?? null });
 
   // Keep the session cache in sync so the next /auth/me reflects the change
   // without going back to the DB.
@@ -933,6 +1101,9 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.closestSystems.list',
   'nexum.closestSystems.allMaps',
   'nexum.killboardIncludeNpc',
+  'nexum.killboard.window',
+  'nexum.killboard.scope',
+  'nexum.timeZone',
   'nexum.mapSidebar.connections',
   'nexum.mapSidebar.export',
   'nexum.mapSidebar.mapOptions',
@@ -943,6 +1114,8 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.route.includeTurnur',
   'nexum.route.includeWormholes',
   'nexum.route.includeAnsiblex',
+  'nexum.route.avoid',
+  'nexum.route.avoidEol',
   'nexum.mapSidebar.stale',
   'nexum.mapSidebar.systemOptions',
   'nexum.panel.collapsed.a0',
@@ -964,6 +1137,11 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.notify.exits.desktop',
   'nexum.notify.volume',
   'nexum.notify.exits.sound',
+  // Intel (desktop app): moved here from the app's own settings window.
+  'nexum.notify.intel.desktop',
+  'nexum.notify.intel.sound',
+  'nexum.notify.intel.soundName',
+  'nexum.notify.soundsOn',
   'nexum.notify.exitsMinSecurity',
   'nexum.customIntel',
   'nexum.flagPresets',
@@ -973,6 +1151,8 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.watchlist.panelOpen',
   'nexum.sig.bookmarkFormat',
   'nexum.sig.siteBookmarkFormat',
+  'nexum.sig.k162BookmarkFormat',
+  'nexum.sig.copyBookmarkOnJump',
   'nexum.sigPane.overwriteOnPaste',
   'nexum.sigPane.overwriteDelay',
   'nexum.anomPane.overwriteOnPaste',
@@ -995,6 +1175,14 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.announcer.ev.lawless',
   'nexum.announcer.ev.kills',
   'nexum.announcer.ev.newChain',
+  'nexum.announcer.ev.intel',
+  'nexum.announcer.ev.watchedAnyRange',
+  // The voice's own mute and volume, apart from the alert sounds'.
+  'nexum.announcer.voiceOn',
+  'nexum.announcer.volume',
+  // Whether the one-time "turn the announcer on?" prompt has been answered,
+  // so it isn't asked again on another device.
+  'nexum.announcer.asked',
   // Connection panel: docked strip vs floating window, and that window's
   // geometry.
   'nexum.connPanel.float',
@@ -1007,6 +1195,21 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   // how the announcer keys above got lost too, and how the presence bug below
   // survived.
   'nexum.a11y.colorVision',
+  'nexum.map.homeColor',
+  'nexum.map.hereColor',
+  'nexum.map.herePulse',
+  'nexum.map.homeShape',
+  // Appearance (web/src/utils/themes.ts, mapBackground.ts). The background
+  // PICTURE is not here: it stays on the device by design.
+  'nexum.theme',
+  'nexum.customThemes',
+  'nexum.themeIntensity',
+  'nexum.map.bgColor',
+  'nexum.map.gridColor',
+  'nexum.map.showGrid',
+  'nexum.map.bgChoice',
+  'nexum.map.linkSigIds',
+  'nexum.map.confirmKeyDelete',
   'nexum.ui.density',
   'nexum.toolbar.order',
   'nexum.minimap.position',
@@ -1022,6 +1225,7 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.floatingPanelsLast',
   'nexum.sigPane.hiddenCols',
   'nexum.sigPane.colWidths',
+  'nexum.sigPane.typeIcons',
   'nexum.anomPane.hiddenCols',
   'nexum.anomPane.colWidths',
   'nexum.watchlist.collapsedGroups',
@@ -1036,6 +1240,12 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   'nexum.map.heatmap',
   'nexum.map.heatIntensity',
   'nexum.map.placement',
+  'nexum.map.placementPattern',
+  'nexum.routePlanner.routing',
+  'nexum.routePlanner.theraTurnur',
+  'nexum.routePlanner.wormholes',
+  'nexum.routePlanner.dangerWeight',
+  'nexum.route.dangerWeight',
   'nexum.map.centerOnJump',
   'nexum.map.centerOnSelect',
   'nexum.map.invertZoom',
@@ -1063,6 +1273,13 @@ const SETTINGS_ALLOWLIST = new Set<string>([
   // routes/character.ts). Being absent here meant the PATCH discarded it, so the
   // column could only ever read 'false' and "hide me" silently did nothing.
   'nexum.presence.hidden',
+
+  // ── Pilot tracking (Intel panel): who the pilot watches, which one the map
+  // heatmap shows, and which map's sightings to show. Per-pilot.
+  'nexum.pilots.watched',
+  'nexum.pilots.highlight',
+  'nexum.pilots.heatPilot',
+  'nexum.pilots.mapFilter',
 ]);
 
 // Allowed key PREFIXES, for settings whose keys are generated rather than
@@ -1126,7 +1343,7 @@ authRouter.patch('/settings', async (req, res) => {
   // account out of its own settings.
   const capped = await db.query(
     `UPDATE users
-        SET ui_settings = ui_settings || $1::jsonb, updated_at = NOW()
+        SET ui_settings = ui_settings || $1::jsonb, updated_at = NOW(), settings_updated_at = NOW()
       WHERE id = $2
         AND (SELECT count(*) FROM jsonb_object_keys(ui_settings || $1::jsonb)) <= $3
         AND length((ui_settings || $1::jsonb)::text) <= $4
@@ -1147,5 +1364,43 @@ authRouter.patch('/settings', async (req, res) => {
   if (req.session.prefs) {
     req.session.prefs.uiSettings = { ...(req.session.prefs.uiSettings ?? {}), ...filtered };
   }
+  // Shared settings: copy to every linked character (jump skills excepted),
+  // under the same caps -- a sibling already at the cap just misses the change.
+  // Then push to the open tabs: all of it to this character's other tabs, the
+  // shared part to the siblings'.
+  const actor = req.get('x-client-id') ?? null;
+  const siblings = await settingsSiblings(req.session.userId);
+  const shared = shareableEntries(filtered);
+  if (siblings.length && Object.keys(shared).length) {
+    await db.query(
+      `UPDATE users
+          SET ui_settings = ui_settings || $1::jsonb, updated_at = NOW()
+        WHERE id = ANY($2::int[])
+          AND (SELECT count(*) FROM jsonb_object_keys(ui_settings || $1::jsonb)) <= $3
+          AND length((ui_settings || $1::jsonb)::text) <= $4`,
+      [JSON.stringify(shared), siblings, MAX_SETTING_KEYS, MAX_SETTINGS_BYTES],
+    );
+    publishToUsers(siblings, { type: 'settings.changed', entries: shared, actor });
+  }
+  publishToUsers([req.session.userId], { type: 'settings.changed', entries: filtered, actor });
   res.json({ ok: true, applied: Object.keys(filtered).length });
+});
+
+// PUT /auth/share-settings -- turn shared settings on or off for the signed-in
+// account. Turning it on starts every linked character from the most recently
+// changed settings; every open tab of the account then reloads its settings.
+authRouter.put('/share-settings', async (req, res) => {
+  if (!req.session.userId) { res.status(401).json({ error: 'Not authenticated' }); return; }
+  const { enabled } = req.body as { enabled?: unknown };
+  if (typeof enabled !== 'boolean') { res.status(400).json({ error: 'enabled must be a boolean' }); return; }
+  const ownerId = await ensureOwnerId(req);
+  if (ownerId == null) { res.status(401).json({ error: 'Not authenticated' }); return; }
+  try {
+    const ids = await setShareSettings(ownerId, enabled);
+    if (enabled) publishToUsers(ids, { type: 'settings.resync', actor: req.get('x-client-id') ?? null });
+    res.json({ ok: true, enabled });
+  } catch (err) {
+    log.error('share-settings failed:', err);
+    res.status(500).json({ error: 'Failed to update' });
+  }
 });

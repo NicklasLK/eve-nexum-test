@@ -6,6 +6,7 @@ import { whDestClass, isUnresolvedLeadsTo } from './whDest';
 // Tokens the bookmark-name format understands. Also drives the legend shown
 // next to the format setting.
 export const BOOKMARK_TOKENS: { token: string; desc: string }[] = [
+  { token: '{chain}',       desc: 'Chain number of where it leads (5162), when the map numbers its chain' },
   { token: '{sig}',         desc: 'Full signature ID (ABC-123)' },
   { token: '{sig_letters}', desc: 'First 3 chars (ABC)' },
   { token: '{type}',        desc: 'Wormhole type code (D382)' },
@@ -23,6 +24,30 @@ export const BOOKMARK_TOKENS: { token: string; desc: string }[] = [
 // anyone who wants it, just not in the default.
 export const DEFAULT_BOOKMARK_FORMAT = '{sig} {dest_type} {size}';
 
+// Personal format for K162s only: many pilots name the outbound side of a hole
+// differently from the holes they scan down. Empty (the default) means a K162
+// uses the wormhole format like any other hole.
+export const K162_BOOKMARK_FORMAT_KEY = 'nexum.sig.k162BookmarkFormat';
+
+/**
+ * The format to copy a wormhole sig's bookmark with. A map's shared format is
+ * a policy for everyone on it, so it wins outright; otherwise a K162 takes the
+ * pilot's K162 format when they've set one, and every other hole (or a K162
+ * with no K162 format) takes their wormhole format.
+ */
+export function wormholeBookmarkFormat(
+  sig: Pick<Signature, 'whType'>,
+  mapFormat: string | null | undefined,
+  userFormat: string,
+  userK162Format: string | null | undefined,
+): string {
+  if (mapFormat && mapFormat.trim()) return mapFormat;
+  if ((sig.whType ?? '').trim().toUpperCase() === 'K162' && userK162Format && userK162Format.trim()) {
+    return userK162Format;
+  }
+  return userFormat;
+}
+
 // Per-jump mass -> short size letter. Reuses the canonical classifier in
 // wormholeSize.ts so the bookmark {size} can never drift from the connection
 // panel (it used to have its own off-by-one `<=` thresholds — a 62M/375M/1B
@@ -33,7 +58,7 @@ function sizeLetter(jumpMassKg: number): string {
 }
 
 // Matches the longest tokens first so {sig_letters} isn't eaten by {sig}.
-const TOKEN_RE = /\{sig_letters\}|\{sig\}|\{type\}|\{dest_type\}|\{leads_to\}|\{size\}|\{mass\}|\{age\}|\{name\}|\{notes\}/g;
+const TOKEN_RE = /\{chain\}|\{sig_letters\}|\{sig\}|\{type\}|\{dest_type\}|\{leads_to\}|\{size\}|\{mass\}|\{age\}|\{name\}|\{notes\}/g;
 
 /**
  * Build an in-game bookmark name for a wormhole signature from a token format
@@ -52,6 +77,8 @@ export function formatBookmarkName(
    *  pinned system the way the pilot calls it; everything else keeps the real
    *  name (the class lookup above needs it). */
   aliasOfSystem?: (name: string) => string | null | undefined,
+  /** The chain number of where the hole leads (utils/chainNumber.ts), or ''. */
+  chain = '',
 ): string {
   // The full wormhole catalog (useWormholeTypes) keyed by type code — the small
   // static map only covers k-space statics, so most holes (e.g. A641) miss it.
@@ -76,12 +103,15 @@ export function formatBookmarkName(
     : null;
 
   const subs: Record<string, string> = {
+    '{chain}':       chain,
     '{sig}':         sig.sigId ?? '',
     '{sig_letters}': (sig.sigId ?? '').slice(0, 3).toUpperCase(),
     '{type}':        sig.whType ?? '',
     '{dest_type}':   destType,
     '{leads_to}':    (leadsTo && aliasOfSystem?.(leadsTo)?.trim()) || leadsTo,
-    '{size}':        wh ? sizeLetter(wh.maxJumpMass) : '',
+    // The size someone logged (the sig picker, or the connection once jumped;
+    // callers pass it as sig.whSize) wins over the size the type implies.
+    '{size}':        sig.whSize ? whSizeShort(sig.whSize) : wh ? sizeLetter(wh.maxJumpMass) : '',
     '{mass}':        wh && wh.totalMass ? String(Number((wh.totalMass / 1_000_000_000).toFixed(1))) : '',
     '{age}':         ageH != null ? `${ageH}h` : '',
     '{name}':        sig.name ?? '',

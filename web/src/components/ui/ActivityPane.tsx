@@ -7,7 +7,7 @@ import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@d
 import { CSS } from '@dnd-kit/utilities';
 import { api } from '../../api/client';
 import { useUserSetting } from '../../hooks/useUserSetting';
-import { normaliseSeries, peakOf } from '../../utils/activitySeries';
+import { normaliseSeries, peakOf, alignHourly } from '../../utils/activitySeries';
 import styles from './ActivityPane.module.css';
 
 interface HoverState { index: number; xPct: number; yPct: number; value: number }
@@ -35,13 +35,15 @@ const X_TICKS = [0, 4, 8, 12, 16, 20];
  * charts and by the signed delta chart in combined mode, so the geometry has
  * one home.
  */
-function LineChartPlot({ values, color, signed = false }: {
+function LineChartPlot({ values, color, signed = false, lag = 0 }: {
   values: number[];
   color:  string;
   /** When true, the y-axis is symmetric around 0 — negatives plot below a
    *  zero baseline instead of the usual average line. Used for delta-style
    *  series where the sign carries meaning. */
   signed?: boolean;
+  /** Hours between the newest point and the current hour (see alignHourly). */
+  lag?: number;
 }) {
   const { t } = useTranslation();
   const [hover, setHover] = useState<HoverState | null>(null);
@@ -49,10 +51,10 @@ function LineChartPlot({ values, color, signed = false }: {
   const avg = n > 0 ? values.reduce((s, v) => s + v, 0) / n : 0;
 
   // slot 0 = oldest (left), slot SLOTS-1 = current hour (right)
-  // data is right-aligned: data point i maps to slot (SLOTS - n + i)
+  // data ends `lag` hours before now: data point i maps to slot (SLOTS - lag - n + i)
   const xOfSlot = (slot: number) => PAD.left + (slot / (SLOTS - 1)) * IW;
-  const xOfIdx  = (i:    number) => xOfSlot(SLOTS - n + i);
-  const slotOfIdx = (i: number) => SLOTS - n + i;
+  const slotOfIdx = (i: number) => SLOTS - lag - n + i;
+  const xOfIdx  = (i:    number) => xOfSlot(slotOfIdx(i));
 
   // Two y-axis modes:
   //   unsigned (default) — 0..maxVal, classic line over zero
@@ -65,7 +67,7 @@ function LineChartPlot({ values, color, signed = false }: {
   const yOf    = (v: number) => PAD.top + IH - ((v - minVal) / span) * IH;
 
   const baselineY = signed ? yOf(0)   : (n > 0 ? yOf(avg) : PAD.top + IH);
-  const baselineColor = signed ? '#3a4a68' : '#f0a030';
+  const baselineColor = signed ? 'var(--surface-muted)' : '#f0a030';
   // Dedupe — at low maxVal the rounding collapses adjacent ticks to the same
   // integer (e.g. [0,0,1,1]), which would also produce duplicate React keys.
   const yTicks = [...new Set(
@@ -88,9 +90,9 @@ function LineChartPlot({ values, color, signed = false }: {
           <g key={`tick-${v}`}>
             <line
               x1={PAD.left} y1={yOf(v)} x2={PAD.left + IW} y2={yOf(v)}
-              stroke="#1a2535" strokeWidth={0.5}
+              style={{ stroke: "var(--surface-hover)" }} strokeWidth={0.5}
             />
-            <text x={PAD.left - 3} y={yOf(v) + 3.5} textAnchor="end" fontSize={11} fill="#7a90a8">
+            <text x={PAD.left - 3} y={yOf(v) + 3.5} textAnchor="end" fontSize={11} style={{ fill: "var(--text-muted)" }}>
               {v >= 1000 ? `${(v / 1000).toFixed(1)}k` : v}
             </text>
           </g>
@@ -101,7 +103,7 @@ function LineChartPlot({ values, color, signed = false }: {
         {n > 0 && (
           <line
             x1={PAD.left} y1={baselineY} x2={PAD.left + IW} y2={baselineY}
-            stroke={baselineColor} strokeWidth={1} strokeDasharray="4 3" opacity={0.8}
+            style={{ stroke: baselineColor }} strokeWidth={1} strokeDasharray="4 3" opacity={0.8}
           />
         )}
 
@@ -109,7 +111,7 @@ function LineChartPlot({ values, color, signed = false }: {
         <line
           x1={xOfSlot(SLOTS - 1)} y1={PAD.top}
           x2={xOfSlot(SLOTS - 1)} y2={PAD.top + IH}
-          stroke="#2e4060" strokeWidth={1} strokeDasharray="2 2"
+          style={{ stroke: "var(--border-strong)" }} strokeWidth={1} strokeDasharray="2 2"
         />
 
         {/* Crosshair on the hovered point */}
@@ -136,7 +138,7 @@ function LineChartPlot({ values, color, signed = false }: {
           return (
             <g key={`pt-${i}`}>
               <circle cx={cx} cy={cy} r={isActive ? 3.4 : 2.2}
-                fill={color} stroke="#08090f" strokeWidth={0.8}
+                fill={color} style={{ stroke: "var(--surface-sunken)" }} strokeWidth={0.8}
                 pointerEvents="none" />
               <circle cx={cx} cy={cy} r={8}
                 fill="transparent"
@@ -156,7 +158,7 @@ function LineChartPlot({ values, color, signed = false }: {
           const slot = SLOTS - 1 - hoursAgo;
           return (
             <text key={hoursAgo} x={xOfSlot(slot)} y={VB_H - 4}
-              textAnchor="middle" fontSize={11} fill="#7a90a8">
+              textAnchor="middle" fontSize={11} style={{ fill: "var(--text-muted)" }}>
               {hoursAgo}h
             </text>
           );
@@ -178,13 +180,14 @@ function LineChartPlot({ values, color, signed = false }: {
   );
 }
 
-function MiniLineChart({ id, title, values, color, signed = false }: {
+function MiniLineChart({ id, title, values, color, signed = false, lag = 0 }: {
   /** Sortable id — the chart key. Charts reorder by drag, so each needs one. */
   id:      string;
   title:   string;
   values:  number[];
   color:   string;
   signed?: boolean;
+  lag?:    number;
 }) {
   const { t } = useTranslation();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id });
@@ -214,7 +217,7 @@ function MiniLineChart({ id, title, values, color, signed = false }: {
           ⠿
         </button>
       </div>
-      <LineChartPlot values={values} color={color} signed={signed} />
+      <LineChartPlot values={values} color={color} signed={signed} lag={lag} />
     </div>
   );
 }
@@ -235,13 +238,14 @@ interface Series { key: string; title: string; color: string; values: number[] }
  * series that would be ~96 overlapping circles, and the useful question at an
  * hour is "what was everything doing", not "what was this one line doing".
  */
-function CombinedChart({ series }: { series: Series[] }) {
+function CombinedChart({ series, lag = 0 }: { series: Series[]; lag?: number }) {
   const { t } = useTranslation();
   const [hoverSlot, setHoverSlot] = useState<number | null>(null);
 
   const n = series[0]?.values.length ?? 0;
   const xOfSlot = (slot: number) => CPAD.left + (slot / (SLOTS - 1)) * CIW;
-  const xOfIdx  = (i: number) => xOfSlot(SLOTS - n + i);
+  const first   = SLOTS - lag - n; // slot of the oldest point
+  const xOfIdx  = (i: number) => xOfSlot(first + i);
   const yOf     = (frac: number) => CPAD.top + CIH - frac * CIH;
 
   const plotted = series.map((s) => ({
@@ -251,7 +255,7 @@ function CombinedChart({ series }: { series: Series[] }) {
       .map((f, i) => `${xOfIdx(i).toFixed(1)},${yOf(f).toFixed(1)}`).join(' '),
   }));
 
-  const hoverIdx = hoverSlot == null ? null : hoverSlot - (SLOTS - n);
+  const hoverIdx = hoverSlot == null ? null : hoverSlot - first;
   const hovered  = hoverIdx != null && hoverIdx >= 0 && hoverIdx < n ? hoverIdx : null;
 
   return (
@@ -268,8 +272,8 @@ function CombinedChart({ series }: { series: Series[] }) {
           {[0, 0.5, 1].map((f) => (
             <g key={f}>
               <line x1={CPAD.left} y1={yOf(f)} x2={CPAD.left + CIW} y2={yOf(f)}
-                stroke="#1a2535" strokeWidth={0.5} />
-              <text x={CPAD.left - 3} y={yOf(f) + 3.5} textAnchor="end" fontSize={11} fill="#7a90a8">
+                style={{ stroke: "var(--surface-hover)" }} strokeWidth={0.5} />
+              <text x={CPAD.left - 3} y={yOf(f) + 3.5} textAnchor="end" fontSize={11} style={{ fill: "var(--text-muted)" }}>
                 {f * 100}%
               </text>
             </g>
@@ -277,11 +281,11 @@ function CombinedChart({ series }: { series: Series[] }) {
 
           {/* Current-hour marker (right edge) */}
           <line x1={xOfSlot(SLOTS - 1)} y1={CPAD.top} x2={xOfSlot(SLOTS - 1)} y2={CPAD.top + CIH}
-            stroke="#2e4060" strokeWidth={1} strokeDasharray="2 2" />
+            style={{ stroke: "var(--border-strong)" }} strokeWidth={1} strokeDasharray="2 2" />
 
           {hovered != null && (
             <line x1={xOfIdx(hovered)} y1={CPAD.top} x2={xOfIdx(hovered)} y2={CPAD.top + CIH}
-              stroke="#7a90a8" strokeWidth={0.8} opacity={0.5} pointerEvents="none" />
+              style={{ stroke: "var(--text-muted)" }} strokeWidth={0.8} opacity={0.5} pointerEvents="none" />
           )}
 
           {plotted.map((s) => (
@@ -292,7 +296,7 @@ function CombinedChart({ series }: { series: Series[] }) {
           {hovered != null && plotted.map((s) => (
             <circle key={s.key} cx={xOfIdx(hovered)}
               cy={yOf(s.peak > 0 ? s.values[hovered] / s.peak : 0)}
-              r={3} fill={s.color} stroke="#08090f" strokeWidth={0.8} pointerEvents="none" />
+              r={3} fill={s.color} style={{ stroke: "var(--surface-sunken)" }} strokeWidth={0.8} pointerEvents="none" />
           ))}
 
           {/* One full-height hit column per hour. */}
@@ -301,13 +305,13 @@ function CombinedChart({ series }: { series: Series[] }) {
             return (
               <rect key={`hit-${i}`} x={xOfIdx(i) - half} y={CPAD.top}
                 width={half * 2} height={CIH} fill="transparent"
-                onMouseEnter={() => setHoverSlot(SLOTS - n + i)} />
+                onMouseEnter={() => setHoverSlot(first + i)} />
             );
           })}
 
           {X_TICKS.map((hoursAgo) => (
             <text key={hoursAgo} x={xOfSlot(SLOTS - 1 - hoursAgo)} y={CVB_H - 4}
-              textAnchor="middle" fontSize={11} fill="#7a90a8">
+              textAnchor="middle" fontSize={11} style={{ fill: "var(--text-muted)" }}>
               {hoursAgo}h
             </text>
           ))}
@@ -324,7 +328,7 @@ function CombinedChart({ series }: { series: Series[] }) {
             }}
           >
             <div className={styles.tooltipWhen}>
-              {hoursAgoLabel(t, SLOTS - 1 - (SLOTS - n + hovered))}
+              {hoursAgoLabel(t, SLOTS - 1 - (first + hovered))}
             </div>
             {plotted.map((s) => (
               <div key={s.key} className={styles.tooltipRow}>
@@ -360,8 +364,11 @@ function hoursAgoLabel(t: TFunction, h: number): string {
 type ChartKey = 'jumps' | 'shipKills' | 'podKills' | 'npcKills' | 'npcDelta';
 const DEFAULT_CHART_ORDER: ChartKey[] = ['jumps', 'shipKills', 'podKills', 'npcKills', 'npcDelta'];
 
-function ActivityChartsView({ data }: { data: HourlyPoint[] }) {
+function ActivityChartsView({ data: raw }: { data: HourlyPoint[] }) {
   const { t } = useTranslation();
+  // Placed by real hour: the newest point is usually last hour's, since CCP
+  // publishes an hour's counts some way into the next one.
+  const { points: data, lag } = useMemo(() => alignHourly(raw, SLOTS), [raw]);
   // Per-chart visibility — defaults on, persisted cross-device via
   // users.ui_settings. Keys mirror the toggle labels in Map Options.
   const [showJumps]     = useUserSetting<boolean>('nexum.activity.showJumps',     true);
@@ -451,6 +458,7 @@ function ActivityChartsView({ data }: { data: HourlyPoint[] }) {
       {toolbar}
       <div className={styles.pane}>
         <CombinedChart
+          lag={lag}
           series={mergeable.map((k) => ({
             key: k, title: charts[k].title, color: charts[k].color, values: charts[k].values,
           }))}
@@ -465,6 +473,7 @@ function ActivityChartsView({ data }: { data: HourlyPoint[] }) {
               values={charts[key].values}
               color={charts[key].color}
               signed={charts[key].signed}
+              lag={lag}
             />
           </div>
         ))}
@@ -489,6 +498,7 @@ function ActivityChartsView({ data }: { data: HourlyPoint[] }) {
               values={charts[key].values}
               color={charts[key].color}
               signed={charts[key].signed}
+              lag={lag}
             />
           ))}
         </div>

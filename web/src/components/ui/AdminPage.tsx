@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { charPortrait } from '../../utils/eveImages';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { api, ApiError } from '../../api/client';
+import { api, apiUrl, ApiError } from '../../api/client';
 import { toast } from '../../utils/toastStore';
 import { useAuth, isAdminRole, isAllianceAdminRole, formatRole, ROLE_ORDER } from '../../context/AuthContext';
 import type { Role as AuthRole } from '../../context/AuthContext';
@@ -27,6 +27,13 @@ import { createPortal } from 'react-dom';
 import styles from './AdminPage.module.css';
 import { JumpBridgesTab, BridgeServicesTab } from './FleetRoutesAdmin';
 import { WhCreditsTab } from './WhCreditsAdmin';
+import usageStyles from '../usage/Usage.module.css';
+import { UsageView, type UsageReport } from '../usage/UsageView';
+import { useScopeHeld } from '../../hooks/useScopeHeld';
+import { encodeOrgBackground, reloadOrgBackgrounds, BgImageError } from '../../utils/mapBackground';
+import { promptForScope } from '../../utils/scopePrompt';
+import { useScopePickerStore } from '../../store/scopePickerStore';
+import { saveFile } from '../../utils/saveFile';
 
 // Register only the chart pieces we actually use — keeps the bundle lean.
 ChartJS.register(ArcElement, CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend, Filler);
@@ -65,7 +72,7 @@ function RolesInfoModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-type Tab = 'users' | 'access' | 'maps' | 'reports' | 'wormholes' | 'audit' | 'discord' | 'flags' | 'defaults' | 'bridges' | 'services';
+type Tab = 'users' | 'access' | 'maps' | 'reports' | 'wormholes' | 'audit' | 'discord' | 'flags' | 'defaults' | 'backgrounds' | 'bridges' | 'services';
 
 const ALL_TABS: { key: Tab; path: string }[] = [
   { key: 'users',   path: '/admin/users'   },
@@ -76,6 +83,7 @@ const ALL_TABS: { key: Tab; path: string }[] = [
   { key: 'discord', path: '/admin/discord' },
   { key: 'flags',   path: '/admin/flags'   },
   { key: 'defaults', path: '/admin/defaults' },
+  { key: 'backgrounds', path: '/admin/backgrounds' },
   { key: 'audit',   path: '/admin/audit'   },
   { key: 'bridges',  path: '/admin/bridges'  },
   { key: 'services', path: '/admin/services' },
@@ -125,6 +133,7 @@ export function AdminPage() {
         {tab === 'discord' && isAdmin       && <DiscordTab />}
         {tab === 'flags'   && isAdmin       && <FlagPresetsTab />}
         {tab === 'defaults' && isAdmin      && <UiDefaultsTab />}
+        {tab === 'backgrounds' && isAdmin   && <BackgroundsTab />}
         {tab === 'audit'   && isAdmin       && <AuditTab />}
         {tab === 'bridges'  && isAdmin      && <JumpBridgesTab />}
         {tab === 'services' && isAdmin      && <BridgeServicesTab />}
@@ -142,6 +151,7 @@ function pathToTab(path: string, isAdmin: boolean, canSeeReports: boolean): Tab 
   if (path.startsWith('/admin/discord')) return isAdmin       ? 'discord' : fallback;
   if (path.startsWith('/admin/flags'))   return isAdmin       ? 'flags'   : fallback;
   if (path.startsWith('/admin/defaults')) return isAdmin     ? 'defaults' : fallback;
+  if (path.startsWith('/admin/backgrounds')) return isAdmin  ? 'backgrounds' : fallback;
   if (path.startsWith('/admin/audit'))   return isAdmin       ? 'audit'   : fallback;
   if (path.startsWith('/admin/bridges'))  return isAdmin      ? 'bridges'  : fallback;
   if (path.startsWith('/admin/services')) return isAdmin      ? 'services' : fallback;
@@ -209,6 +219,7 @@ const SEARCH_ENDPOINT: Record<GrantPickKind, string> = {
 function AccessTab() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const orgStandingsHeld = useScopeHeld('orgStandings');
   // Alliance targets are offered in any restricted deployment now (a corp install
   // can admit an alliance, gated on the corp's own standing toward it).
   const allowAlliance = !!user?.corpMode || !!user?.allianceMode;
@@ -237,6 +248,13 @@ function AccessTab() {
   // Standings auto-admit ("friends") settings — off by default.
   const [stdEnabled, setStdEnabled]     = useState(false);
   const [stdThreshold, setStdThreshold] = useState<5 | 10>(10);
+  // How many members have allowed reading the corp/alliance contacts the gate
+  // uses. 0 = the list can never refresh, so standings-based access lets nobody
+  // new in; the tab warns. null = an older server that doesn't say.
+  const [orgReaders, setOrgReaders] = useState<number | null>(null);
+  // The invite mail needs one more permission, asked for on its own (choice
+  // mode asks no ordinary login for it): set when ESI says it's missing.
+  const [inviteNeedsAccess, setInviteNeedsAccess] = useState(false);
 
   const saveStandingsSettings = async (patch: { enabled?: boolean; threshold?: 5 | 10 }) => {
     if (patch.enabled !== undefined) setStdEnabled(patch.enabled);
@@ -256,6 +274,9 @@ function AccessTab() {
   // token (one call does character + corp + alliance). The positive-standing
   // gate reads whichever bucket matches the install type, so we report on that.
   const syncStandings = async () => {
+    // The sync reads the corp/alliance contact lists with this admin's own
+    // token; without that access it can't, so offer to enable it instead.
+    if (!orgStandingsHeld) { promptForScope('orgStandings'); return; }
     setSyncing(true); setSyncResult(null);
     try {
       // scope:'org' — access control only ever uses corp/alliance standings, so
@@ -289,10 +310,11 @@ function AccessTab() {
     try {
       const [g, s] = await Promise.all([
         api<AccessGrant[]>('/api/admin/access-grants'),
-        api<{ standingsLoginEnabled: boolean; standingsLoginThreshold: number }>('/api/admin/access-settings'),
+        api<{ standingsLoginEnabled: boolean; standingsLoginThreshold: number; orgStandingsReaders?: number }>('/api/admin/access-settings'),
       ]);
       setGrants(g);
       setStdEnabled(s.standingsLoginEnabled);
+      setOrgReaders(s.orgStandingsReaders ?? null);
       setStdThreshold(s.standingsLoginThreshold === 5 ? 5 : 10);
     } catch (e) {
       setError(e instanceof Error ? e.message : t('admin.access.loadFailed'));
@@ -338,7 +360,7 @@ function AccessTab() {
   // %URL% for FRONTEND_URL, so the invite always points at this deployment.
   const [mailing, setMailing] = useState<string | null>(null);
   const mailInvite = async (g: AccessGrant) => {
-    setMailing(g.id); setError(null);
+    setMailing(g.id); setError(null); setInviteNeedsAccess(false);
     try {
       await api(`/api/admin/access-grants/${g.id}/invite-mail`, {
         method: 'POST',
@@ -352,9 +374,9 @@ function AccessTab() {
       // Say which failure it was rather than guessing at the commonest one —
       // "are you logged in?" is useless when the real answer is a stale token.
       const code = e instanceof ApiError ? e.code : undefined;
+      if (code === 'scope_missing') { setInviteNeedsAccess(true); return; }
       setError(
         code === 'client_unreachable' ? t('admin.access.inviteMailNoClient')
-        : code === 'scope_missing'    ? t('admin.access.inviteMailScope')
         : t('admin.access.inviteMailFailed', {
             detail: (e instanceof ApiError && e.serverMessage) || (e instanceof Error ? e.message : ''),
           }),
@@ -384,6 +406,16 @@ function AccessTab() {
           <span>{t('admin.access.standingsEnable')}</span>
         </label>
         <p className={styles.acHint}>{t('admin.access.standingsHint')}</p>
+        {stdEnabled && orgReaders === 0 && (
+          <div className={styles.acNote} role="alert">
+            <p>{t(user?.allianceMode ? 'admin.access.noOrgReadersAlliance' : 'admin.access.noOrgReadersCorp')}</p>
+            {!orgStandingsHeld && (
+              <button type="button" className="btn btn--primary btn--sm" onClick={() => useScopePickerStore.getState().open({ kind: 'change', require: 'orgStandings' })}>
+                {t('scopes.enable')}
+              </button>
+            )}
+          </div>
+        )}
         {stdEnabled && (
           <div className={styles.acThreshold}>
             <span className={styles.acThresholdLabel}>{t('admin.access.standingsMinLevel')}</span>
@@ -462,6 +494,14 @@ function AccessTab() {
         <p className={styles.acHint}>{t('admin.access.inviteRoleHint')}</p>
       )}
       {addError && <div className={styles.pgError}>{addError}</div>}
+      {inviteNeedsAccess && (
+        <div className={styles.acNote} role="alert">
+          <p>{t('admin.access.inviteMailScope')}</p>
+          <a className="btn btn--primary btn--sm" href={apiUrl('/auth/invite-mail-access')}>
+            {t('admin.access.inviteMailAllow')}
+          </a>
+        </div>
+      )}
 
       {loading ? <div className={styles.pgLoading}>{t('admin.access.loading')}</div>
         : error ? <div className={styles.pgError}>{error}</div>
@@ -1238,6 +1278,118 @@ function UiDefaultsTab() {
   );
 }
 
+// ── Map backgrounds tab ─────────────────────────────────────────────────────
+// Up to five pictures members can show behind the map, one the default
+// (server/src/services/orgBackgrounds.ts). Corp and alliance installs only.
+
+interface OrgBg { id: string; name: string; isDefault: boolean }
+interface BackgroundsPayload { scope: 'corp' | 'alliance' | null; backgrounds: OrgBg[]; max: number }
+
+function BackgroundsTab() {
+  const { t } = useTranslation();
+  const [data, setData]   = useState<BackgroundsPayload | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy]   = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    try { setData(await api<BackgroundsPayload>('/api/admin/backgrounds')); }
+    catch { setError(t('admin.backgrounds.loadFailed')); }
+  }, [t]);
+
+  useEffect(() => {
+    // Deliberate: seeds this tab from the server on mount.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
+
+  const title = <h2 className={styles.pgSectionTitle}>{t('admin.backgrounds.title')}</h2>;
+  if (!data && error) return (<>{title}<div className={styles.pgError}>{error}</div></>);
+  if (!data)          return (<>{title}<div className={styles.pgLoading}>{t('admin.loading')}</div></>);
+  if (data.scope == null) return (<>{title}<div className={styles.pgEmpty}>{t('admin.backgrounds.noOrg')}</div></>);
+
+  // Every change reloads this list and the member-side one, so the admin's own
+  // map shows it straight away.
+  const run = async (fn: () => Promise<unknown>) => {
+    setBusy(true); setError(null);
+    try { await fn(); }
+    catch (err) {
+      setError(t(err instanceof BgImageError && err.reason === 'tooBig' ? 'admin.backgrounds.tooBig'
+        : err instanceof BgImageError ? 'admin.backgrounds.unreadable' : 'admin.backgrounds.saveFailed'));
+    }
+    finally { await load(); void reloadOrgBackgrounds(); setBusy(false); }
+  };
+  const upload = (file: File | undefined) => {
+    if (!file) return;
+    const name = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
+    void run(async () => {
+      const b64 = await encodeOrgBackground(file);
+      await api('/api/admin/backgrounds', { method: 'POST', body: JSON.stringify({ data: b64, name }) });
+    });
+  };
+  const full = data.backgrounds.length >= data.max;
+
+  return (
+    <>
+      {title}
+      <section className={styles.dcSection}>
+        <p className={styles.dcHint}>
+          {t(data.scope === 'alliance' ? 'admin.backgrounds.hintAlliance' : 'admin.backgrounds.hintCorp', { max: data.max })}
+        </p>
+        <p className={styles.dcHint}>{t('admin.backgrounds.hintMembers')}</p>
+
+        <div className={styles.bgGrid}>
+          {data.backgrounds.map((b) => (
+            <div key={b.id} className={[styles.bgCard, b.isDefault && styles.bgCardDefault].filter(Boolean).join(' ')}>
+              <img className={styles.bgThumb} src={apiUrl(`/api/admin/backgrounds/${b.id}/image`)} alt="" />
+              <input
+                className={styles.bgName}
+                defaultValue={b.name}
+                maxLength={40}
+                placeholder={t('admin.backgrounds.namePlaceholder')}
+                aria-label={t('admin.backgrounds.name')}
+                onBlur={(e) => {
+                  const name = e.target.value.trim();
+                  if (name !== b.name) void run(() => api(`/api/admin/backgrounds/${b.id}`, { method: 'PATCH', body: JSON.stringify({ name }) }));
+                }}
+              />
+              <div className={styles.bgActions}>
+                {b.isDefault
+                  ? <button type="button" className="btn btn--ghost" disabled={busy}
+                      onClick={() => void run(() => api('/api/admin/backgrounds/default', { method: 'PUT', body: JSON.stringify({ id: null }) }))}>
+                      {t('admin.backgrounds.unsetDefault')}
+                    </button>
+                  : <button type="button" className="btn btn--ghost" disabled={busy}
+                      onClick={() => void run(() => api('/api/admin/backgrounds/default', { method: 'PUT', body: JSON.stringify({ id: b.id }) }))}>
+                      {t('admin.backgrounds.makeDefault')}
+                    </button>}
+                <button type="button" className="btn btn--ghost" disabled={busy}
+                  onClick={() => void run(() => api(`/api/admin/backgrounds/${b.id}`, { method: 'DELETE' }))}>
+                  {t('admin.backgrounds.remove')}
+                </button>
+              </div>
+              {b.isDefault && <span className={styles.bgBadge}>{t('admin.backgrounds.default')}</span>}
+            </div>
+          ))}
+        </div>
+        {data.backgrounds.length > 0 && !data.backgrounds.some((b) => b.isDefault) && (
+          <p className={styles.dcHint}>{t('admin.backgrounds.noDefault')}</p>
+        )}
+
+        {error && <div className={styles.pgError}>{error}</div>}
+        <div className={styles.dcActions}>
+          <button className="btn btn--primary" disabled={busy || full} onClick={() => fileRef.current?.click()}>
+            {busy ? t('admin.backgrounds.working') : t('admin.backgrounds.add')}
+          </button>
+          <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
+            onChange={(e) => { upload(e.target.files?.[0]); e.target.value = ''; }} />
+          <span className={styles.dcHint}>{t('admin.backgrounds.count', { n: data.backgrounds.length, max: data.max })}</span>
+        </div>
+      </section>
+    </>
+  );
+}
+
 // ── Flag presets tab ────────────────────────────────────────────────────────
 // The org's standardised connection-flag templates. Members see these above
 // their own presets in the connection panel, so a corp can agree that a red
@@ -1318,28 +1470,31 @@ function FlagPresetsTab() {
 
 // ── Reports tab ─────────────────────────────────────────────────────────────
 
-type ReportKind = 'users' | 'systems' | 'ghost-sites';
+type ReportKind = 'users' | 'systems' | 'ghost-sites' | 'usage';
 
 const REPORTS: { key: ReportKind }[] = [
   { key: 'users'       },
   { key: 'systems'     },
   { key: 'ghost-sites' },
+  { key: 'usage'       },
 ];
 
 // 'ghost-sites' doesn't map cleanly onto a dotted i18n key, so spell the
 // sub-tab labels out rather than building keys dynamically.
-const REPORT_TAB_KEY: Record<ReportKind, 'admin.reports.tabs.users' | 'admin.reports.tabs.systems' | 'admin.reports.tabs.ghostSites'> = {
+const REPORT_TAB_KEY: Record<ReportKind, 'admin.reports.tabs.users' | 'admin.reports.tabs.systems' | 'admin.reports.tabs.ghostSites' | 'admin.reports.tabs.usage'> = {
   users:         'admin.reports.tabs.users',
   systems:       'admin.reports.tabs.systems',
   'ghost-sites': 'admin.reports.tabs.ghostSites',
+  usage:         'admin.reports.tabs.usage',
 };
 
-type WindowKey = 'all' | '24h' | 'week' | 'month' | 'year';
+type WindowKey = 'all' | '24h' | 'week' | 'month' | 'quarter' | 'year';
 const WINDOW_OPTIONS: { value: WindowKey }[] = [
   { value: 'all'   },
   { value: '24h'   },
   { value: 'week'  },
   { value: 'month' },
+  { value: 'quarter' },
   { value: 'year'  },
 ];
 
@@ -1351,17 +1506,23 @@ function chartTitleFor(t: TFunction, window: WindowKey): string {
     case '24h':   return t('admin.reports.systems.chart.hour24');
     case 'week':  return t('admin.reports.systems.chart.dayWeek');
     case 'month': return t('admin.reports.systems.chart.dayMonth');
+    case 'quarter': return t('admin.reports.systems.chart.weekQuarter');
     case 'year':  return t('admin.reports.systems.chart.monthYear');
     case 'all':   return t('admin.reports.systems.chart.monthAll');
   }
 }
 
-type UserFilterKey = 'all' | 'logins' | 'signatures' | 'structures';
+type UserFilterKey = 'all' | 'active' | 'inactive' | 'new' | 'signatures' | 'structures'
+  | 'systemsAdded' | 'systemsDeleted';
 const USER_FILTER_OPTIONS: { value: UserFilterKey }[] = [
-  { value: 'all'        },
-  { value: 'logins'     },
-  { value: 'signatures' },
-  { value: 'structures' },
+  { value: 'all'            },
+  { value: 'active'         },
+  { value: 'inactive'       },
+  { value: 'new'            },
+  { value: 'signatures'     },
+  { value: 'structures'     },
+  { value: 'systemsAdded'   },
+  { value: 'systemsDeleted' },
 ];
 
 function ReportsTab() {
@@ -1370,7 +1531,7 @@ function ReportsTab() {
   const { user } = useAuth();
   const canSeeReports = !!user?.canViewReports;
   const visibleReports = useMemo(
-    () => REPORTS.filter((r) => r.key !== 'ghost-sites' || canSeeReports),
+    () => REPORTS.filter((r) => (r.key !== 'ghost-sites' && r.key !== 'usage') || canSeeReports),
     [canSeeReports],
   );
   const kind = pathToReport(path, canSeeReports);
@@ -1393,6 +1554,7 @@ function ReportsTab() {
       {kind === 'users'       && <UsersReport />}
       {kind === 'systems'     && <SystemsReport />}
       {kind === 'ghost-sites' && canSeeReports && <GhostSitesReport />}
+      {kind === 'usage'       && canSeeReports && <UsageReportTab />}
     </>
   );
 }
@@ -1400,7 +1562,72 @@ function ReportsTab() {
 function pathToReport(path: string, canSeeReports: boolean): ReportKind {
   if (path.startsWith('/admin/reports/systems'))                       return 'systems';
   if (path.startsWith('/admin/reports/ghost-sites') && canSeeReports)  return 'ghost-sites';
+  if (path.startsWith('/admin/reports/usage') && canSeeReports)        return 'usage';
   return 'users';
+}
+
+// ── Usage report (all installs) ─────────────────────────────────────────────
+
+function UsageReportTab() {
+  const { t, i18n } = useTranslation();
+  const [data, setData] = useState<{ report: UsageReport; share: { active: boolean; createdAt: string | null } } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    api<{ report: UsageReport; share: { active: boolean; createdAt: string | null } }>('/api/admin/reports/usage')
+      .then((d) => { setData(d); setFailed(false); })
+      .catch(() => setFailed(true));
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  const makeLink = () => {
+    api<{ token: string }>('/api/admin/reports/usage/share', { method: 'POST' })
+      .then((r) => { setLink(`${window.location.origin}/#/usage/${r.token}`); load(); })
+      .catch(() => toast.error(t('usage.failed')));
+  };
+  const removeLink = () => {
+    api('/api/admin/reports/usage/share', { method: 'DELETE' })
+      .then(() => { setLink(null); load(); })
+      .catch(() => toast.error(t('usage.failed')));
+  };
+  const copy = () => {
+    if (!link) return;
+    void navigator.clipboard?.writeText(link).then(() => toast.success(t('usage.share.copied')));
+  };
+
+  if (failed) return <p className={styles.pgEmpty}>{t('usage.failed')}</p>;
+  if (!data) return <p className={styles.pgEmpty}>{t('usage.loading')}</p>;
+  return (
+    <>
+      <div className={usageStyles.share}>
+        <h3 className={usageStyles.cardTitle}>{t('usage.share.title')}</h3>
+        <p className={usageStyles.shareHint}>{t('usage.share.hint')}</p>
+        {link && (
+          <div className={usageStyles.shareRow}>
+            <input className={`input ${usageStyles.shareLink}`} readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+            <button type="button" className="btn btn--primary" onClick={copy}>{t('usage.share.copy')}</button>
+          </div>
+        )}
+        {!link && (
+          <p className={usageStyles.shareHint}>
+            {data.share.active && data.share.createdAt
+              ? t('usage.share.active', { time: new Date(data.share.createdAt).toLocaleString(i18n.language) })
+              : t('usage.share.none')}
+          </p>
+        )}
+        <div className={usageStyles.shareRow}>
+          <button type="button" className="btn btn--ghost" onClick={makeLink}>
+            {data.share.active ? t('usage.share.replace') : t('usage.share.create')}
+          </button>
+          {data.share.active && (
+            <button type="button" className="btn btn--ghost" onClick={removeLink}>{t('usage.share.remove')}</button>
+          )}
+        </div>
+      </div>
+      <UsageView report={data.report} />
+    </>
+  );
 }
 
 // ── Users report ────────────────────────────────────────────────────────────
@@ -1424,6 +1651,7 @@ interface UserReportRow {
   systemsAdded:         number;
   systemsDeleted:       number;
   sigTypeCounts:        Record<string, number>;
+  activeInWindow:       boolean;
 }
 
 type SigTypeKey = 'data' | 'relic' | 'wormhole' | 'gas' | 'ore' | 'combat' | 'unknown';
@@ -1516,14 +1744,22 @@ function UsersReport() {
   // Headline counts over the currently-filtered set. Unique corps/alliances
   // count distinct non-null IDs, so users with no corp/alliance don't inflate.
   const summary = useMemo(() => {
-    if (!rows) return { users: 0, corps: 0, alliances: 0 };
+    const empty = { users: 0, corps: 0, alliances: 0, active: 0, sigs: 0, added: 0, deleted: 0 };
+    if (!rows) return empty;
     const corps = new Set<number>();
     const alliances = new Set<number>();
+    // The rest follow the window: "All users" lists everyone whatever the
+    // window, so the user/corp/alliance counts above never move with it.
+    let active = 0, sigs = 0, added = 0, deleted = 0;
     for (const u of rows) {
       if (u.corpId !== null) corps.add(u.corpId);
       if (u.allianceId !== null) alliances.add(u.allianceId);
+      if (u.activeInWindow) active++;
+      sigs    += Object.values(u.sigTypeCounts).reduce((a, b) => a + b, 0);
+      added   += u.systemsAdded;
+      deleted += u.systemsDeleted;
     }
-    return { users: rows.length, corps: corps.size, alliances: alliances.size };
+    return { ...empty, users: rows.length, corps: corps.size, alliances: alliances.size, active, sigs, added, deleted };
   }, [rows]);
 
   function handleSort(key: UserReportSortKey) {
@@ -1564,12 +1800,7 @@ function UsersReport() {
     });
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `nexum_users_report_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveFile(`nexum_users_report_${new Date().toISOString().split('T')[0]}.csv`, blob);
   }
 
   const controls = (
@@ -1587,7 +1818,6 @@ function UsersReport() {
         <Select
           value={window}
           onChange={(v) => setWindow(v as WindowKey)}
-          disabled={filter === 'all'}
           options={WINDOW_OPTIONS.map((o) => ({ value: o.value, label: t(`admin.reports.windowOptions.${o.value}`) }))}
         />
       </div>
@@ -1611,6 +1841,10 @@ function UsersReport() {
       <StatCard label={t('admin.reports.users.totalUsers')}      value={summary.users}     accent />
       <StatCard label={t('admin.reports.users.uniqueCorps')}     value={summary.corps} />
       <StatCard label={t('admin.reports.users.uniqueAlliances')} value={summary.alliances} />
+      <StatCard label={t('admin.reports.users.activeInWindow')}  value={summary.active} />
+      <StatCard label={t('admin.reports.users.sigsInWindow')}    value={summary.sigs} />
+      <StatCard label={t('admin.reports.users.addedInWindow')}   value={summary.added} />
+      <StatCard label={t('admin.reports.users.deletedInWindow')} value={summary.deleted} />
     </div>
     <table className={`${styles.mTable} admin-page__sortable`}>
       <thead>
@@ -2079,12 +2313,7 @@ function AuditTab() {
     ]);
     const csv = [header, ...rows].map((r) => r.map(csvEscape).join(',')).join('\r\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-    const url  = URL.createObjectURL(blob);
-    const a    = document.createElement('a');
-    a.href     = url;
-    a.download = `nexum_audit_${new Date().toISOString().split('T')[0]}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void saveFile(`nexum_audit_${new Date().toISOString().split('T')[0]}.csv`, blob);
   }
 
   return (
@@ -2158,6 +2387,8 @@ interface DiscordSettings {
   notifyChains: boolean;
   notifyK162: boolean;
   notifyExits: boolean;
+  notifyEol:   boolean;
+  notifyThera: boolean;
   whTypes:      string[];
   whClasses:    string[];
   whSizes:      string[];
@@ -2166,6 +2397,8 @@ interface DiscordSettings {
   exitsMinSecurity:   number;
   killWebhook:        string;
   killMinIsk:         number;
+  specialKillWebhook: string;
+  specialKillKinds:   string[];
   maps:         { id: string; name: string; excluded: boolean }[];
 }
 interface RegionOption { id: number; name: string }
@@ -2174,6 +2407,13 @@ interface RegionOption { id: number; name: string }
 // Class chips show the raw EVE class code (no translation needed); size chips
 // reuse the existing connection-panel size labels.
 const WH_CLASS_OPTS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C13', 'HS', 'LS', 'NS', 'Thera', 'Pochven', 'Drifter', 'Turnur'];
+// What makes a kill "special" (mirrors SPECIAL_KINDS on the server).
+const SPECIAL_KILL_OPTS = [
+  { key: 'capital',   labelKey: 'admin.discord.specialCapital'   },
+  { key: 'billion',   labelKey: 'admin.discord.specialBillion'   },
+  { key: 'dictor',    labelKey: 'admin.discord.specialDictor'    },
+  { key: 'smartbomb', labelKey: 'admin.discord.specialSmartbomb' },
+] as const;
 const WH_SIZE_OPTS = [
   { key: 'small',  labelKey: 'connPanel.sizeSmall'  },
   { key: 'medium', labelKey: 'connPanel.sizeMedium' },
@@ -2208,6 +2448,9 @@ function DiscordTab() {
   // the feed surfaces). Requires the server KILL_FEED consumer to be enabled.
   const [killWebhook, setKillWebhook]   = useState('');
   const [killMinIsk, setKillMinIsk]     = useState(0);
+  // Special-kill webhook (empty = off) and which kinds of kill it fires for.
+  const [specialWebhook, setSpecialWebhook] = useState('');
+  const [specialKinds, setSpecialKinds]     = useState<string[]>([]);
 
   const load = useCallback(async () => {
     try {
@@ -2226,6 +2469,8 @@ function DiscordTab() {
       setExitMinSec(s.exitsMinSecurity ?? 0.45);
       setKillWebhook(s.killWebhook ?? '');
       setKillMinIsk(s.killMinIsk ?? 0);
+      setSpecialWebhook(s.specialKillWebhook ?? '');
+      setSpecialKinds(s.specialKillKinds ?? []);
       setRegionOpts(r.regions);
       setError(null);
     } catch (e) {
@@ -2244,8 +2489,8 @@ function DiscordTab() {
     try {
       // Send every field the PUT can wipe (it defaults absent flags/lists), so a
       // save never silently resets the chain toggle or another filter dimension.
-      await api('/api/admin/discord', { method: 'PUT', body: JSON.stringify({ allRegions, regions, notifyChains: data.notifyChains, notifyK162: data.notifyK162, notifyExits: data.notifyExits, whTypes, whClasses, whSizes, connectionsWebhook: connWebhook.trim(), chainsWebhook: chainWebhook.trim(), exitsMinSecurity: exitMinSec, killWebhook: killWebhook.trim(), killMinIsk }) });
-      setData((d) => (d ? { ...d, allRegions, regions, whTypes, whClasses, whSizes, connectionsWebhook: connWebhook.trim(), chainsWebhook: chainWebhook.trim(), exitsMinSecurity: exitMinSec, killWebhook: killWebhook.trim(), killMinIsk } : d));
+      await api('/api/admin/discord', { method: 'PUT', body: JSON.stringify({ allRegions, regions, notifyChains: data.notifyChains, notifyK162: data.notifyK162, notifyExits: data.notifyExits, notifyEol: data.notifyEol, notifyThera: data.notifyThera, whTypes, whClasses, whSizes, connectionsWebhook: connWebhook.trim(), chainsWebhook: chainWebhook.trim(), exitsMinSecurity: exitMinSec, killWebhook: killWebhook.trim(), killMinIsk, specialKillWebhook: specialWebhook.trim(), specialKillKinds: specialKinds }) });
+      setData((d) => (d ? { ...d, allRegions, regions, whTypes, whClasses, whSizes, connectionsWebhook: connWebhook.trim(), chainsWebhook: chainWebhook.trim(), exitsMinSecurity: exitMinSec, killWebhook: killWebhook.trim(), killMinIsk, specialKillWebhook: specialWebhook.trim(), specialKillKinds: specialKinds } : d));
       setSaved(true);
       setTimeout(() => setSaved(false), 2000);
     } catch (e) {
@@ -2258,7 +2503,7 @@ function DiscordTab() {
   // Broadcast toggles persist immediately, using the last-saved filters so an
   // unsaved draft isn't dragged along and no other filter is wiped. Every event
   // flag goes up on each call — omitting one reads as "off" server-side.
-  async function toggleEvent(field: 'notifyChains' | 'notifyK162' | 'notifyExits', next: boolean) {
+  async function toggleEvent(field: 'notifyChains' | 'notifyK162' | 'notifyExits' | 'notifyEol' | 'notifyThera', next: boolean) {
     if (!data) return;
     const prev = data[field];
     setData((d) => (d ? { ...d, [field]: next } : d));
@@ -2266,10 +2511,12 @@ function DiscordTab() {
       await api('/api/admin/discord', { method: 'PUT', body: JSON.stringify({
         allRegions: data.allRegions, regions: data.regions,
         notifyChains: data.notifyChains, notifyK162: data.notifyK162, notifyExits: data.notifyExits,
+        notifyEol: data.notifyEol, notifyThera: data.notifyThera,
         [field]: next,
         whTypes: data.whTypes, whClasses: data.whClasses, whSizes: data.whSizes,
         connectionsWebhook: data.connectionsWebhook, chainsWebhook: data.chainsWebhook,
         exitsMinSecurity: data.exitsMinSecurity, killWebhook: data.killWebhook, killMinIsk: data.killMinIsk,
+        specialKillWebhook: data.specialKillWebhook, specialKillKinds: data.specialKillKinds,
       }) });
     } catch (e) {
       setData((d) => (d ? { ...d, [field]: prev } : d));
@@ -2320,7 +2567,9 @@ function DiscordTab() {
     || chainWebhook.trim() !== data.chainsWebhook
     || exitMinSec          !== data.exitsMinSecurity
     || killWebhook.trim()  !== data.killWebhook
-    || killMinIsk          !== data.killMinIsk;
+    || killMinIsk          !== data.killMinIsk
+    || specialWebhook.trim() !== data.specialKillWebhook
+    || sortJoin(specialKinds) !== sortJoin(data.specialKillKinds);
 
   return (
     <>
@@ -2371,6 +2620,29 @@ function DiscordTab() {
           value={killMinIsk}
           onChange={(e) => setKillMinIsk(Math.max(0, Math.floor(Number(e.target.value) || 0)))}
         />
+
+        <label className={styles.dcSublabel} htmlFor="special-webhook">{t('admin.discord.specialWebhook')}</label>
+        <p className={styles.dcHint}>{t('admin.discord.specialWebhookHint')}</p>
+        <input
+          id="special-webhook"
+          type="url"
+          className={`${styles.dcSearch} ${styles.dcSearchWide}`}
+          placeholder="https://discord.com/api/webhooks/…"
+          value={specialWebhook}
+          spellCheck={false}
+          onChange={(e) => setSpecialWebhook(e.target.value)}
+        />
+        <div className={styles.dcTogglechips}>
+          {SPECIAL_KILL_OPTS.map((o) => (
+            <button
+              key={o.key}
+              type="button"
+              aria-pressed={specialKinds.includes(o.key)}
+              className={[styles.dcTogglechip, specialKinds.includes(o.key) && styles.dcTogglechipOn].filter(Boolean).join(' ')}
+              onClick={() => toggleIn(specialKinds, setSpecialKinds, o.key)}
+            >{t(o.labelKey)}</button>
+          ))}
+        </div>
       </section>
 
       <section className={styles.dcSection}>
@@ -2511,6 +2783,18 @@ function DiscordTab() {
           {t('admin.discord.broadcastExits')}
         </label>
         <p className={styles.dcHint}>{t('admin.discord.broadcastExitsHint')}</p>
+
+        <label className={styles.dcRadio}>
+          <input type="checkbox" checked={data.notifyEol} onChange={(e) => toggleEvent('notifyEol', e.target.checked)} />
+          {t('admin.discord.broadcastEol')}
+        </label>
+        <p className={styles.dcHint}>{t('admin.discord.broadcastEolHint')}</p>
+
+        <label className={styles.dcRadio}>
+          <input type="checkbox" checked={data.notifyThera} onChange={(e) => toggleEvent('notifyThera', e.target.checked)} />
+          {t('admin.discord.broadcastThera')}
+        </label>
+        <p className={styles.dcHint}>{t('admin.discord.broadcastTheraHint')}</p>
       </section>
 
       <section className={styles.dcSection}>

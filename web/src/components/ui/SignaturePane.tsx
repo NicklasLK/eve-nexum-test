@@ -1,3 +1,6 @@
+import {
+  withChain, sigChainState, numberAllOrder, reserveChainNumbers, clearChainReservation, type SigChainState,
+} from '../../utils/chainNumber';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
@@ -12,8 +15,11 @@ import { useShareMode } from '../../context/ShareModeContext';
 import { systemDisplayName } from '../../utils/systemName';
 import { useUserSetting } from '../../hooks/useUserSetting';
 import { usePopover } from '../../hooks/usePopover';
-import type { Signature, SigType, MapConnection, MassStatus, TimeStatus } from '../../types';
-import { connectionForSig, effectiveWhState, lifePatch, LIFE_CYCLE } from '../../utils/whState';
+import type { Signature, SigType, MapConnection, MassStatus, TimeStatus, ConnectionSize } from '../../types';
+import { SigTypeIcon } from './SigTypeIcon';
+import { connectionForSig, effectiveWhState, effectiveWhSize, lifePatch, LIFE_CYCLE } from '../../utils/whState';
+import { whSizeForType, whSizeLabel, whSizeShort } from '../../utils/wormholeSize';
+import { leadsToForTypeChange, isDrifterHole } from '../../utils/whDest';
 import { ConfirmModal } from './ConfirmModal';
 import { shouldSkipConfirm } from '../../utils/confirmPref';
 import { NotesEditor } from './NotesEditor';
@@ -23,16 +29,31 @@ import { XIcon, CopyIcon, ColumnsIcon, CheckIcon, XCircleIcon } from '../../icon
 import { LeadsToDropdown } from './LeadsToDropdown';
 import { loadStargateNeighbors, isKnownStargateAdjacent } from '../../utils/stargateAdjacency';
 import { toast } from '../../utils/toastStore';
-import { GHOST_SUFFIX, GHOST_TIERS, defaultGhostTier, ghostTier } from '../../utils/ghostSites';
-import { leadsToFromSigName } from '../../utils/whDest';
+import { GHOST_TIERS, defaultGhostTier, ghostTier } from '../../utils/ghostSites';
+import { parseSigClipboard, pasteUpdatesFor, forScannedSystem, type ParsedSig } from '../../utils/sigPaste';
 import { reevaluateConnectionsForSystem } from '../../utils/whAutoDetect';
+import { CLASS_COLORS } from '../../data/wormholes';
 import { alertInboundK162 } from '../../utils/k162Alert';
-import { formatBookmarkName, DEFAULT_BOOKMARK_FORMAT, formatSiteBookmarkName, DEFAULT_SITE_BOOKMARK_FORMAT } from '../../utils/signatureBookmark';
+import { dragColumn, edgeTarget } from '../../utils/columnResize';
+import {
+  formatBookmarkName, DEFAULT_BOOKMARK_FORMAT, formatSiteBookmarkName, DEFAULT_SITE_BOOKMARK_FORMAT,
+  K162_BOOKMARK_FORMAT_KEY, wormholeBookmarkFormat,
+} from '../../utils/signatureBookmark';
 import { useWormholeTypes } from '../../hooks/useWormholeTypes';
 import { duration, DASH } from '../../i18n/format';
 import {
   scheduleSigRemoval, cancelSigRemoval, pendingRemovalIds, subscribeSigRemovals,
 } from '../../store/sigRemovalQueue';
+
+// Whether deleting this sig could sever a wormhole: it names a hole and where
+// it goes, or a connection lists it as its backing signature (which holds
+// even when nobody filled in the destination).
+function backsALink(sig: Signature): boolean {
+  // A destination is enough: a hole jumped before its code was known still
+  // leads where it says (whAutoDetect decides which link, if any, is its).
+  if (sig.whLeadsTo) return true;
+  return !!connectionForSig(sig.id, useMapStore.getState().map.connections);
+}
 
 // Aging bands for wormhole signatures, anchored to the WH type's known
 // lifetime from the SDE catalog (useWormholeTypes) — the single source, so
@@ -89,54 +110,23 @@ const SIG_TYPE_LABELS: Record<SigType, string> = {
   ghost:    'Ghost',
 };
 
-const EVE_GROUP_TO_TYPE: Record<string, SigType> = {
-  'data site':   'data',
-  'gas site':    'gas',
-  'relic site':  'relic',
-  'combat site': 'combat',
-  'ore site':    'ore',
-  'wormhole':    'wormhole',
-};
-
-interface ParsedSig { sigId: string; sigType: SigType; name: string; whLeadsTo: string; }
-
-function parseSigClipboard(text: string): ParsedSig[] {
-  return text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .flatMap((line): ParsedSig[] => {
-      const parts = line.split('\t');
-      const sigId = parts[0]?.trim().toUpperCase() ?? '';
-      if (!/^[A-Z]{3}-\d{3}$/.test(sigId)) return [];
-      // Skip cosmic anomalies — they live in the Anomalies pane. The scanner's
-      // group column ("Cosmic Anomaly" vs "Cosmic Signature") lets a single
-      // Ctrl+A/Ctrl+C of the whole window route each row to the right pane.
-      // Rows without a group column (partial/manual pastes) still pass through.
-      if ((parts[1]?.trim().toLowerCase() ?? '') === 'cosmic anomaly') return [];
-      const group = parts[2]?.trim() ?? '';
-      const col3 = parts[3]?.trim() ?? '';
-      const name = /^\d+\.?\d*%$/.test(col3) ? '' : col3;
-      // Ghost sites report as an ordinary site in the scanner's type column —
-      // the name is what gives them away ("Superior Blood Raider Covert
-      // Research Facility"). Same string the server already uses to log them.
-      const sigType: SigType = GHOST_SUFFIX.test(name)
-        ? 'ghost'
-        : (EVE_GROUP_TO_TYPE[group.toLowerCase()] ?? 'unknown');
-      // "Unidentified Wormhole" is a Drifter hole and says so before anyone
-      // identifies it. Only for a row we already know is a wormhole — the
-      // leads-to cell isn't rendered for other types, so it would be storing a
-      // value nobody could see or correct.
-      const whLeadsTo = sigType === 'wormhole' ? leadsToFromSigName(name) : '';
-      return [{ sigId, sigType, name, whLeadsTo }];
-    });
-}
-
 // A signature carrying no information at all: no scan ID, no name, no notes, no
 // wormhole data, and the default 'unknown' type — i.e. an "Add signature" row
 // that was never filled in. The overwrite sweep normally skips blank-ID rows to
 // protect in-progress manual entries, but these carry nothing to protect, so a
 // clear-down should remove them instead of leaving them to accumulate forever.
+// "Add signature" rows start as drafts that only exist in this tab, and are
+// saved once something is typed into them. Saving the empty row straight away
+// left litter on the map whenever the button was clicked by mistake (e.g. to
+// focus the pane before pasting); other pilots saw a row with no ID and no data.
+const DRAFT_PREFIX = 'draft-';
+const isDraft = (id: string) => id.startsWith(DRAFT_PREFIX);
+// The fields a draft is saved with, which are also what can make it non-empty.
+const DRAFT_FIELDS = ['sigId', 'sigType', 'name', 'notes', 'whType', 'whLeadsTo', 'ghostType'] as const;
+// A re-fetch of this system's sigs, plus any unsaved drafts still open here.
+const withDrafts = (data: Signature[], current: Signature[]) =>
+  [...data, ...current.filter((s) => isDraft(s.id))];
+
 function isContentlessSig(s: Signature): boolean {
   return !s.sigId && !s.name?.trim() && !s.notes?.trim()
       && !s.whType && !s.whLeadsTo && s.sigType === 'unknown';
@@ -182,13 +172,35 @@ function GhostTypeCell({ sig, isShareMode, onChange }: {
  * appears. Two chips rather than two columns — the table is crowded enough.
  */
 const MASS_CYCLE: Array<MassStatus | ''> = ['', 'destabilized', 'critical'];
+// Mass and life pick from a list like size does: the cell shows the short
+// form (EVE's own wording, coloured like the map's edge), the open list adds
+// the full one.
+const MASS_SHORT: Record<string, string> = { '': '\u2013', destabilized: '<50%', critical: '<10%' };
+const MASS_LONG = {
+  '': 'ctxMenu.massStable', destabilized: 'ctxMenu.massDestab', critical: 'ctxMenu.massCrit',
+} as const;
+const LIFE_SHORT: Record<string, string> = {
+  '': '\u2013', lessThan24h: '<24h', lessThan4h: '<4h', lessThan1h: '<1h', expired: '!',
+};
+const LIFE_LONG = {
+  '': 'signatures.whSizeUnknown', lessThan24h: 'ctxMenu.life1d', lessThan4h: 'ctxMenu.life4h',
+  lessThan1h: 'ctxMenu.life1h', expired: 'ctxMenu.lifeExpired',
+} as const;
+const opt = (value: string, tone: string, short: string, long: string) => ({
+  value, text: long, label: (
+    <span className="sig-size-opt">
+      <b className={`sig-whstate__v--${tone}`}>{short}</b>
+      <span className="sig-size-opt__long">{long}</span>
+    </span>
+  ),
+});
 
 function WhStateCell({ sig, conn, whTypes, isShareMode, onChange }: {
   sig:         Signature;
   conn:        MapConnection | undefined;
   whTypes:     ReturnType<typeof useWormholeTypes>;
   isShareMode: boolean;
-  onChange:    (patch: { massStatus?: MassStatus | ''; timeStatus?: TimeStatus | '' }) => void;
+  onChange:    (patch: { massStatus?: MassStatus | ''; timeStatus?: TimeStatus | ''; whSize?: ConnectionSize | '' }) => void;
 }) {
   const { t } = useTranslation();
   // Drive off the shared tick rather than the module's `tickNow` directly:
@@ -224,37 +236,67 @@ function WhStateCell({ sig, conn, whTypes, isShareMode, onChange }: {
                   : state.timeStatus === 'expired'     ? '!'
                   : '\u2013';
 
+  // Size: the connection's, else what was noted here. Until one is noted, the
+  // blank choice shows the size the wormhole type implies, as a hint.
+  const size = effectiveWhSize(sig, conn);
+  const typeSize = whSizeForType(sig.whType, whTypes);
+  const sizeTitle = `${t('signatures.whStateSize')}${size ? `: ${whSizeLabel(t, size)}` : typeSize ? `: ${whSizeLabel(t, typeSize)} (${t('signatures.whSizeFromType')})` : ''}`;
+
   if (isShareMode) {
     return (
       <span className="sig-whstate">
+        <span className="sig-whstate__chip" title={sizeTitle}>{size ? whSizeShort(size) : typeSize ? whSizeShort(typeSize) : '\u2013'}</span>
         <span className={`sig-whstate__chip sig-whstate__chip--mass-${state.massStatus || 'none'}`}>{massLabel}</span>
         <span className={`sig-whstate__chip sig-whstate__chip--time-${state.timeStatus || 'none'}`}>{timeLabel}</span>
       </span>
     );
   }
 
-  const cycle = <T,>(list: T[], current: T): T => list[(list.indexOf(current) + 1) % list.length];
+  // The choices on offer; anything else (stable, fresh, an old 'eol') shows
+  // as not noted, as the cycling chips did.
+  const massValue = MASS_CYCLE.includes(state.massStatus) ? state.massStatus : '';
+  const lifeValue = LIFE_CYCLE.includes(state.timeStatus) ? state.timeStatus : '';
 
   return (
     <span className="sig-whstate">
-      <button
-        type="button"
-        className={`sig-whstate__chip sig-whstate__chip--mass-${state.massStatus || 'none'}`}
-        onClick={() => onChange({ massStatus: cycle(MASS_CYCLE, state.massStatus) })}
+      <Select
+        className={`sig-whstate__size sig-whstate__size--size${size ? '' : ' sig-whstate__size--unset'}`}
+        value={size}
+        ariaLabel={t('signatures.whStateSize')}
+        title={sizeTitle}
+        onChange={(v) => onChange({ whSize: v as ConnectionSize | '' })}
+        options={[
+          // The cell shows the short form; the open list adds the full name.
+          { value: '', text: t('signatures.whSizeUnknown'), label: (
+            <span className="sig-size-opt">
+              <b>{typeSize ? whSizeShort(typeSize) : '\u2013'}</b>
+              <span className="sig-size-opt__long">{t('signatures.whSizeUnknown')}</span>
+            </span>
+          ) },
+          ...(['small', 'medium', 'large', 'xl'] as const).map((s) => ({ value: s, text: whSizeLabel(t, s), label: (
+            <span className="sig-size-opt">
+              <b>{whSizeShort(s)}</b>
+              <span className="sig-size-opt__long">{whSizeLabel(t, s)}</span>
+            </span>
+          ) })),
+        ]}
+      />
+      <Select
+        className="sig-whstate__size sig-whstate__size--mass"
+        value={massValue}
+        ariaLabel={t('signatures.whStateMass')}
         title={t('signatures.whStateMass')}
-        aria-label={t('signatures.whStateMass')}
-      >
-        {massLabel}
-      </button>
-      <button
-        type="button"
-        className={`sig-whstate__chip sig-whstate__chip--time-${state.timeStatus || 'none'}`}
-        onClick={() => onChange({ timeStatus: cycle(LIFE_CYCLE, state.timeStatus) })}
+        onChange={(v) => onChange({ massStatus: v as MassStatus | '' })}
+        options={MASS_CYCLE.map((m) => opt(m, `mass-${m || 'none'}`, MASS_SHORT[m], t(MASS_LONG[m as keyof typeof MASS_LONG])))}
+      />
+      <Select
+        className="sig-whstate__size sig-whstate__size--life"
+        value={lifeValue}
+        ariaLabel={t('signatures.whStateLife')}
         title={t('signatures.whStateLife')}
-        aria-label={t('signatures.whStateLife')}
-      >
-        {timeLabel}
-      </button>
+        onChange={(v) => onChange({ timeStatus: v as TimeStatus | '' })}
+        options={LIFE_CYCLE.map((l) => opt(l, `time-${l || 'none'}`, LIFE_SHORT[l], t(LIFE_LONG[l as keyof typeof LIFE_LONG])))}
+      />
     </span>
   );
 }
@@ -262,12 +304,15 @@ function WhStateCell({ sig, conn, whTypes, isShareMode, onChange }: {
 type SortCol = 'sigId' | 'sigType' | 'whType' | 'whLeadsTo' | 'name' | 'createdAt' | 'updatedAt';
 type ColKey  = 'id' | 'type' | 'whtype' | 'leadsto' | 'whstate' | 'name' | 'safe' | 'notes' | 'created' | 'updated';
 
+// Resizable columns, left to right as drawn.
+const RESIZE_ORDER: readonly ColKey[] = ['id', 'type', 'whtype', 'whstate', 'leadsto', 'name', 'safe', 'notes', 'created', 'updated'];
+
 const DEFAULT_WIDTHS: Record<ColKey, number> = {
   id:      72,
   type:    108,
   whtype:  170,
   leadsto: 190,
-  whstate: 104,
+  whstate: 206, // = WHSTATE_MIN_WIDTH (defined below)
   name:    140,
   safe:    52,
   notes:   220,
@@ -275,12 +320,23 @@ const DEFAULT_WIDTHS: Record<ColKey, number> = {
   updated: 80,
 };
 
+// Group column width with "Group as icons" on: the icon and the picker caret.
+// Not drag-resizable in that mode, so the text-mode width the user tuned is
+// kept for when they switch back.
+const TYPE_ICON_WIDTH = 44;
+
 // The leads-to cell holds the destination picker AND the copy-bookmark button
 // side by side; below this the picker can't show a full J-code (J######)
 // without the copy button spilling into the next column. Enforced as a floor
 // on the column width so neither a squeezed narrow viewport nor a saved-narrow
 // layout can clip it.
 const LEADSTO_MIN_WIDTH = 132;
+
+// The State cell holds three dropdowns (size, mass, life), about 195px at 100%
+// text size plus the cell's padding. The old default (104) dates from the small
+// chips; once columns stopped stretching to fill the pane, the life dropdown
+// slid under Leads To and looked gone. A floor like Leads To's.
+const WHSTATE_MIN_WIDTH = 206;
 
 // Columns the user can hide to slim the pane down (handy for an undocked, narrow
 // window). ID / Group / Type / Leads To always stay — they're the core scan
@@ -296,6 +352,16 @@ const HIDEABLE_COLS = [
   { key: 'updated', labelKey: 'signatures.colUpdated' },
 ] as const satisfies ReadonlyArray<{ key: ColKey; labelKey: string }>;
 
+// Columns that only mean something for some sig types; the rest apply to all.
+// Type holds a wormhole's code or a ghost site's tier; Safe is only ever set
+// for relic and data sites (siteSafety).
+const COL_SIG_TYPES: Partial<Record<ColKey, readonly SigType[]>> = {
+  whtype:  ['wormhole', 'ghost'],
+  whstate: ['wormhole'],
+  leadsto: ['wormhole'],
+  safe:    ['relic', 'data'],
+};
+
 // Grace-period choices (seconds) offered before an overwrite-paste actually
 // deletes a despawned sig. 0 = delete immediately. Compact s/m labels read
 // fine across locales; only "Instant" is translated.
@@ -307,6 +373,13 @@ function formatDelay(sec: number): string {
 
 // Order the type-filter chips most-useful-first. Covers every SigType.
 const SIG_TYPE_FILTER_ORDER: SigType[] = ['wormhole', 'data', 'relic', 'gas', 'ore', 'combat', 'ghost', 'unknown'];
+
+// The filter chips: each sig group, plus Drifter holes as their own chip. A
+// Drifter hub lists dozens of them beside a handful of ordinary holes, so
+// "Wormhole" means the ordinary ones and the Drifter holes come and go with
+// their own chip.
+type SigFilterKey = SigType | 'drifter';
+const sigFilterKey = (s: Signature): SigFilterKey => (isDrifterHole(s) ? 'drifter' : s.sigType);
 
 // Signature-type Select options. Wormhole leads because it is far and away the
 // most common thing anyone picks here; the rest follow in label order (which
@@ -405,6 +478,10 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   const { t } = useTranslation();
   const sigTypeLabel = (type: SigType) =>
     type === 'unknown' ? t('sigType.unknown') : SIG_TYPE_LABELS[type];
+  // A Drifter hole says so in its Group, from the scanned name, so it still
+  // reads as one after the jump turns its leads-to into a system name.
+  const rowTypeLabel = (sig: Signature, type: SigType) =>
+    type === 'wormhole' && isDrifterHole(sig) ? t('signatures.drifterHole') : sigTypeLabel(type);
   const activeMapId     = useMapStore((s) => s.activeMapId);
   // Narrow slices instead of the whole `map`: the pane only reads systems +
   // connections, so it no longer re-renders on unrelated map mutations (rename,
@@ -474,9 +551,9 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   const [sortDir, setSortDir]         = useState<'asc' | 'desc'>('asc');
   // Multi-select type filter. Empty = show all; otherwise show only the
   // selected sig types. A view-only filter, so it isn't persisted.
-  const [typeFilter, setTypeFilter]   = useState<Set<SigType>>(new Set());
+  const [typeFilter, setTypeFilter]   = useState<Set<SigFilterKey>>(new Set());
 
-  const toggleTypeFilter = (type: SigType) => {
+  const toggleTypeFilter = (type: SigFilterKey) => {
     setTypeFilter((prev) => {
       const next = new Set(prev);
       if (next.has(type)) next.delete(type);
@@ -497,16 +574,42 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   // picks up its default width without invalidating the saved layout. The
   // leads-to column is clamped to LEADSTO_MIN_WIDTH so a saved-narrow layout
   // can't reintroduce the picker/copy-button overlap.
+  // Widths are saved at 100% text size and scaled by the user's font scale
+  // here, so a larger font widens the columns with it instead of the text
+  // spilling under the next column (the ID slid under the Group picker at 130%).
+  const uiZoom = useMapStore((s) => s.uiZoom);
+  // Show the Group column as the probe scanner's icons instead of words.
+  const [typeIcons, setTypeIcons] = useUserSetting<boolean>('nexum.sigPane.typeIcons', false);
   const colWidths = useMemo(() => {
     const merged = { ...DEFAULT_WIDTHS, ...savedColWidths } as Record<ColKey, number>;
     merged.leadsto = Math.max(LEADSTO_MIN_WIDTH, merged.leadsto);
+    merged.whstate = Math.max(WHSTATE_MIN_WIDTH, merged.whstate);
+    if (typeIcons) merged.type = TYPE_ICON_WIDTH;
+    for (const k of Object.keys(merged) as ColKey[]) merged[k] = Math.round(merged[k] * uiZoom);
     return merged;
-  }, [savedColWidths]);
+  }, [savedColWidths, uiZoom, typeIcons]);
 
   // Hidden columns, persisted per user (shared across every Signature pane).
   const [hiddenColsArr, setHiddenColsArr] = useUserSetting<ColKey[]>('nexum.sigPane.hiddenCols', []);
   const hiddenCols = useMemo(() => new Set(hiddenColsArr), [hiddenColsArr]);
   const isColVisible = useCallback((c: ColKey) => !hiddenCols.has(c), [hiddenCols]);
+  // What the table actually draws: the user's choice, narrowed to the columns
+  // the listed types use. Those are the filtered types while a type filter is
+  // on, otherwise the types of the sigs in the list, so a system holding only
+  // relic and data sites drops Type / State / Leads to the same way filtering to
+  // them does. Re-evaluated with every paste or group change. Unknown sigs
+  // don't count: they have nothing to put in those columns until their group is
+  // set, and the columns come back once it is. An empty list keeps every column.
+  const listedTypes = useMemo((): Set<SigType> | null => {
+    if (typeFilter.size > 0) return new Set([...typeFilter].map((k) => (k === 'drifter' ? 'wormhole' : k)));
+    if (sigs.length === 0) return null;
+    return new Set(sigs.map((s) => s.sigType).filter((ty) => ty !== 'unknown'));
+  }, [typeFilter, sigs]);
+  const isColShown = useCallback((c: ColKey) => {
+    if (!isColVisible(c)) return false;
+    const only = COL_SIG_TYPES[c];
+    return !only || !listedTypes || only.some((ty) => listedTypes.has(ty));
+  }, [isColVisible, listedTypes]);
   const toggleCol = (c: ColKey) =>
     setHiddenColsArr((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
   // Portalled popover so the columns menu escapes the pane's overflow and stays
@@ -576,11 +679,12 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   // Token format for the per-row "copy bookmark name" button. The map can set a
   // shared format so everyone on it copies holes identically; when it hasn't,
   // each user falls back to their own global format (edited in Map Options).
+  // A K162 can have its own personal format (outbound holes are often named
+  // differently); see wormholeBookmarkFormat for the order.
   const [userBookmarkFormat] = useUserSetting<string>('nexum.sig.bookmarkFormat', DEFAULT_BOOKMARK_FORMAT);
+  const [userK162BookmarkFormat] = useUserSetting<string>(K162_BOOKMARK_FORMAT_KEY, '');
   const mapBookmarkFormat = useMapStore((s) => s.map.bookmarkFormat);
-  const bookmarkFormat = mapBookmarkFormat && mapBookmarkFormat.trim()
-    ? mapBookmarkFormat
-    : userBookmarkFormat;
+  const chainNumbering    = useMapStore((s) => !!s.map.chainNumbering);
   // Same map-overrides-personal resolution for the relic/data/gas SITE format.
   const [userSiteBookmarkFormat] = useUserSetting<string>('nexum.sig.siteBookmarkFormat', DEFAULT_SITE_BOOKMARK_FORMAT);
   const mapSiteBookmarkFormat = useMapStore((s) => s.map.siteBookmarkFormat);
@@ -604,6 +708,17 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     }
     return m;
   }, [mapSystems]);
+  // The class a sig's leads-to points at: a class token picked by hand ("C5"),
+  // or, once the hole is jumped and leads-to holds the system's name, that
+  // system's class. Lets a K162 show where it goes in the Type column.
+  const leadsToClass = useCallback((leadsTo: string | null | undefined): string | null => {
+    const v = (leadsTo ?? '').trim();
+    if (!v) return null;
+    const byName = classBySystemName.get(v.toUpperCase());
+    if (byName) return byName;
+    // 'unknown' is a real leads-to value (not scanned yet), not a class.
+    return Object.keys(CLASS_COLORS).find((c) => c !== 'unknown' && c.toUpperCase() === v.toUpperCase()) ?? null;
+  }, [classBySystemName]);
   // Same keying, for {leads_to}: a jumped hole names its system by alias.
   const aliasBySystemName = useMemo(() => {
     const m = new Map<string, string>();
@@ -614,15 +729,63 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     return m;
   }, [mapSystems]);
 
+  // L+1: what a wormhole row's bookmark button shows. The number of where the
+  // hole leads when it's a step further from home; else a number reserved on
+  // the hole before the jump; else +1 to reserve one (utils/chainNumber.ts).
+  const chainStateOf = useCallback((sig: Signature): SigChainState => {
+    const leadsTo = (sig.whLeadsTo ?? '').trim().toUpperCase();
+    return sigChainState(sig, mapSystems.find((x) => x.id === systemId),
+      leadsTo ? mapSystems.find((x) => x.name?.trim().toUpperCase() === leadsTo) : undefined, chainNumbering);
+  }, [mapSystems, systemId, chainNumbering]);
+
   const copyBookmark = useCallback((sig: Signature) => {
-    const name = formatBookmarkName(bookmarkFormat, sig, whTypes, Date.now(),
+    const format = withChain(
+      wormholeBookmarkFormat(sig, mapBookmarkFormat, userBookmarkFormat, userK162BookmarkFormat), chainNumbering);
+    const state = chainStateOf(sig);
+    const chain = state.kind === 'number' ? state.label : '';
+    // {size} follows the size picker: the connection's once jumped, else the sig's.
+    const sized = { ...sig, whSize: effectiveWhSize(sig, connectionForSig(sig.id, mapConnections)) };
+    const name = formatBookmarkName(format, sized, whTypes, Date.now(),
       (n) => classBySystemName.get(n.trim().toUpperCase()) ?? null,
-      (n) => aliasBySystemName.get(n.trim().toUpperCase()) ?? null);
+      (n) => aliasBySystemName.get(n.trim().toUpperCase()) ?? null, chain);
     if (!name) return;
     navigator.clipboard.writeText(name)
       .then(() => toast.success(t('signatures.bookmarkCopied', { name })))
       .catch(() => toast.error(t('signatures.bookmarkCopyFailed')));
-  }, [bookmarkFormat, whTypes, classBySystemName, aliasBySystemName, t]);
+  }, [mapBookmarkFormat, userBookmarkFormat, userK162BookmarkFormat, whTypes, classBySystemName, aliasBySystemName, t,
+      chainNumbering, chainStateOf, mapConnections]);
+
+  // Put reserved numbers on the rows now; everyone else gets them by sig.changed.
+  const applyReserved = useCallback((reserved: { id: string; chainLabel: string | null }[]) => {
+    const by = new Map(reserved.map((r) => [r.id, r.chainLabel]));
+    setSigs((prev) => prev.map((s) => (by.has(s.id) ? { ...s, chainLabel: by.get(s.id) ?? null } : s)));
+  }, []);
+
+  // +1: reserve the next number on this hole, then copy its bookmark with it.
+  const reserveAndCopy = useCallback(async (sig: Signature) => {
+    if (!activeMapId) return;
+    try {
+      const reserved = await reserveChainNumbers(activeMapId, systemId, [sig.id]);
+      const mine = reserved.find((r) => r.id === sig.id);
+      if (!mine) { toast.error(t('signatures.chainReserveFailed')); return; }
+      applyReserved(reserved);
+      copyBookmark({ ...sig, chainLabel: mine.chainLabel });
+    } catch {
+      toast.error(t('signatures.chainReserveFailed'));
+    }
+  }, [activeMapId, systemId, applyReserved, copyBookmark, t]);
+
+  // Right-click a reserved number: give it back (the number isn't reused).
+  const clearReserved = useCallback(async (sig: Signature) => {
+    if (!activeMapId) return;
+    try {
+      await clearChainReservation(activeMapId, systemId, sig.id);
+      applyReserved([{ id: sig.id, chainLabel: null }]);
+      toast.success(t('signatures.chainCleared', { label: sig.chainLabel ?? '' }));
+    } catch {
+      toast.error(t('signatures.chainClearFailed'));
+    }
+  }, [activeMapId, systemId, applyReserved, t]);
 
   const copySiteBookmark = useCallback((sig: Signature) => {
     const name = formatSiteBookmarkName(siteBookmarkFormat, sig);
@@ -647,7 +810,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
       setSelected((prev) => { const next = new Set(prev); next.delete(e.sigRowId); return next; });
       // A sig backing a wormhole vanishing means the hole collapsed: sever the
       // connection but keep it on the map.
-      if (e.sig?.whType && e.sig.whLeadsTo) {
+      if (e.sig && backsALink(e.sig)) {
         reevaluateConnectionsForSystem(systemId, sigsRef.current.filter((s) => s.id !== e.sigRowId), e.sig, true);
       }
     }
@@ -683,9 +846,17 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   // spilled the copy button over the next column.
   const tableMinWidth = useMemo(
     () => (Object.entries(colWidths) as Array<[ColKey, number]>)
-      .reduce((a, [k, w]) => a + (isColVisible(k) ? w : 0), 0) + (isShareMode ? 0 : 24 + 28),
-    [colWidths, isShareMode, isColVisible],
+      .reduce((a, [k, w]) => a + (isColShown(k) ? w : 0), 0) + (isShareMode ? 0 : 24 + 28),
+    [colWidths, isShareMode, isColShown],
   );
+
+  // Name (or Notes when Name is hidden) takes any width the pane has beyond
+  // the other columns'. Its <col> gets no width (the table's min-width still
+  // covers its own), so every other column stays exactly the width it was set
+  // to: a drag then starts from what's on screen, and the Group column doesn't
+  // double in icon mode. See utils/columnResize.
+  const filler: ColKey | null = isColShown('name') ? 'name' : isColShown('notes') ? 'notes' : null;
+  const colW = (c: ColKey) => (c === filler ? undefined : colWidths[c]);
 
   // Bumped when another client changes this system's sigs (live sync).
   const sigRev = useMapStore((s) => s.sigRev[systemId] ?? 0);
@@ -736,7 +907,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   useEffect(() => {
     if (!activeMapId || isShareMode || sigRev === 0) return;
     api<Signature[]>(`/api/maps/${activeMapId}/systems/${systemId}/signatures`)
-      .then((data) => { setSigs(data); sigsSystemRef.current = systemId; })
+      .then((data) => { setSigs(withDrafts(data, sigsRef.current)); sigsSystemRef.current = systemId; })
       .catch(() => {});
   }, [sigRev, activeMapId, systemId, isShareMode]);
 
@@ -745,7 +916,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   // edge showing the same thing. Until then they stage on the signature.
   const setWhState = (
     sig: Signature,
-    patch: { massStatus?: MassStatus | ''; timeStatus?: TimeStatus | '' },
+    patch: { massStatus?: MassStatus | ''; timeStatus?: TimeStatus | ''; whSize?: ConnectionSize | '' },
   ) => {
     const conn = connectionForSig(sig.id, mapConnections);
     if (conn) {
@@ -758,13 +929,59 @@ export function SignaturePane({ systemId }: { systemId: string }) {
         // Setting the bucket on its own is recomputed away within seconds, which
         // is why marking EOL used to come back as "< 1 day".
         ...(patch.timeStatus !== undefined ? lifePatch(patch.timeStatus, conn, whTypes) : {}),
+        // A connection always has a size; unknown goes back to the default.
+        ...(patch.whSize !== undefined ? { size: patch.whSize || 'large' } : {}),
       });
       return;
     }
     updateSig(sig.id, patch as Partial<Signature>);
   };
 
+  // Save a draft once it holds something. Edits made while the create is in
+  // flight land on the draft row and are sent on to the saved row afterwards.
+  const savingDrafts = useRef<Set<string>>(new Set());
+  const saveDraft = async (draftId: string) => {
+    const draft = sigsRef.current.find((s) => s.id === draftId);
+    if (!draft || !activeMapId || isContentlessSig(draft) || savingDrafts.current.has(draftId)) return;
+    savingDrafts.current.add(draftId);
+    const sent = Object.fromEntries(DRAFT_FIELDS.map((k) => [k, draft[k]])) as Pick<Signature, typeof DRAFT_FIELDS[number]>;
+    try {
+      const saved = await api<Signature>(
+        `/api/maps/${activeMapId}/systems/${systemId}/signatures`,
+        { method: 'POST', body: JSON.stringify(sent) },
+      );
+      const now = sigsRef.current.find((s) => s.id === draftId);
+      // A typed id that already exists lands on that row server-side, so the
+      // draft folds into it rather than showing twice.
+      setSigs((prev) => prev.some((s) => s.id === saved.id)
+        ? prev.filter((s) => s.id !== draftId)
+        : prev.map((s) => (s.id === draftId ? { ...saved } : s)));
+      setSelected((prev) => {
+        if (!prev.has(draftId)) return prev;
+        const next = new Set(prev); next.delete(draftId); next.add(saved.id); return next;
+      });
+      // Carry over later edits, and run the wormhole fields through updateSig
+      // so connections are matched as they would be for any other edit.
+      const follow: Partial<Signature> = {};
+      for (const k of DRAFT_FIELDS) {
+        const v = now?.[k] ?? sent[k];
+        if (v !== saved[k] || ((k === 'whType' || k === 'whLeadsTo') && v)) (follow as Record<string, string>)[k] = v;
+      }
+      if (Object.keys(follow).length) updateSig(saved.id, follow);
+    } catch {
+      toast.error(t('signatures.saveFailed'));
+    } finally {
+      savingDrafts.current.delete(draftId);
+    }
+  };
+
   const updateSig = (id: string, updates: Partial<Signature>) => {
+    if (isDraft(id)) {
+      setSigs((prev) => prev.map((s) => (s.id === id ? { ...s, ...updates } : s)));
+      clearTimeout(debounceTimers.current.get(id));
+      debounceTimers.current.set(id, setTimeout(() => { void saveDraft(id); }, 500));
+      return;
+    }
     const existing = sigsRef.current.find((s) => s.id === id);
     const withTs = { ...updates, updatedAt: new Date().toISOString() };
     setSigs((prev) => prev.map((s) => s.id === id ? { ...s, ...withTs } : s));
@@ -790,7 +1007,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
       // single source of truth; without it the sig would quietly disagree with
       // the connection the moment either side changed.
       reevaluateConnectionsForSystem(systemId, nextSigs, existing, false, (sigRowId) =>
-        updateSig(sigRowId, { massStatus: '', timeStatus: '' }));
+        updateSig(sigRowId, { massStatus: '', timeStatus: '', whSize: '' }));
     }
 
     pendingUpdates.current.set(id, { ...(pendingUpdates.current.get(id) ?? {}), ...updates });
@@ -801,7 +1018,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
       pendingUpdates.current.delete(id);
       const url = `/api/maps/${activeMapId}/systems/${systemId}/signatures/${id}`;
       const reload = () => api<Signature[]>(`/api/maps/${activeMapId}/systems/${systemId}/signatures`)
-        .then((data) => { if (sigsSystemRef.current === systemId) setSigs(data); })
+        .then((data) => { if (sigsSystemRef.current === systemId) setSigs(withDrafts(data, sigsRef.current)); })
         .catch(() => {});
       api(url, { method: 'PATCH', body: JSON.stringify(payload) }).catch((err) => {
         if (!(err instanceof ApiError && err.code === 'duplicate_sig')) {
@@ -883,6 +1100,25 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     }
   }, [sigs, systemId, canEdit, isShareMode]);
 
+  // A wormhole link that turns up after its signature was typed (scan, then
+  // jump) used to keep no type and the default Large size until someone opened
+  // the connection panel, so an XL hole showed as Large on the map. Match this
+  // system's typed sigs against its links whenever a link is added or the sigs
+  // load: the same fill a sig edit does, which also sets the size from the
+  // type. Only empty / K162 types are filled; anything typed by hand is kept.
+  const linkKey = useMemo(
+    () => mapConnections
+      .filter((c) => c.connectionType === 'standard' && (c.sourceId === systemId || c.targetId === systemId))
+      .map((c) => `${c.id}:${c.type ?? ''}`)
+      .join(','),
+    [mapConnections, systemId],
+  );
+  useEffect(() => {
+    if (!canEdit || isShareMode || sigs.length === 0 || !linkKey) return;
+    if (sigsSystemRef.current !== systemId) return;
+    reevaluateConnectionsForSystem(systemId, sigs, undefined, false);
+  }, [linkKey, sigs, systemId, canEdit, isShareMode]);
+
   // Drop any pending overwrite-removal timer/indicator for this id (the row is
   // being deleted now, whether by the timer firing or a manual delete).
   const clearRemoval = (id: string) => {
@@ -894,6 +1130,12 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   };
 
   const deleteSig = (id: string) => {
+    if (isDraft(id)) {
+      clearTimeout(debounceTimers.current.get(id));
+      setSigs((prev) => prev.filter((s) => s.id !== id));
+      setSelected((prev) => { const next = new Set(prev); next.delete(id); return next; });
+      return;
+    }
     if (!activeMapId) return;
     clearRemoval(id);
     const deleted = sigsRef.current.find((s) => s.id === id);
@@ -902,7 +1144,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
 
     // If the deleted sig was backing a connection, quarantine it — the hole
     // collapsed, so the connection is severed (broken) but kept on the map.
-    if (deleted && deleted.whType && deleted.whLeadsTo) {
+    if (deleted && backsALink(deleted)) {
       const nextSigs = sigsRef.current.filter((s) => s.id !== id);
       reevaluateConnectionsForSystem(systemId, nextSigs, deleted, true);
     }
@@ -924,21 +1166,20 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     scheduleSigRemoval(activeMapId, systemId, sig, delaySec);
   };
 
-  const processPaste = useCallback(async (parsed: ParsedSig[], overwrite: boolean, delaySec: number) => {
+  const processPaste = useCallback(async (pastedRows: ParsedSig[], overwrite: boolean, delaySec: number) => {
     if (!activeMapId) return;
-    const existing = sigsRef.current;
+    const parsed = forScannedSystem(pastedRows, systemClass);
+    // An empty draft was an "Add signature" click, most likely to focus the
+    // pane for this paste; drop it rather than leave a blank row behind.
+    for (const s of sigsRef.current) if (isDraft(s.id) && isContentlessSig(s)) deleteSig(s.id);
+    const existing = sigsRef.current.filter((s) => !isDraft(s.id));
     const toUpdate: { id: string; updates: Partial<Signature> }[] = [];
     const toCreate: ParsedSig[] = [];
 
     for (const p of parsed) {
       const match = existing.find((s) => s.sigId.toUpperCase() === p.sigId.toUpperCase());
       if (match) {
-        const updates: Partial<Signature> = {};
-        if (p.sigType !== 'unknown') updates.sigType = p.sigType;
-        if (p.name) updates.name = p.name;
-        // Fill a blank only — never overwrite a destination someone scouted.
-        if (p.whLeadsTo && !match.whLeadsTo) updates.whLeadsTo = p.whLeadsTo;
-        toUpdate.push({ id: match.id, updates });
+        toUpdate.push({ id: match.id, updates: pasteUpdatesFor(match, p) });
       } else {
         toCreate.push(p);
       }
@@ -990,7 +1231,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
       return [...byId.values()].sort((a, b) => a.sigId.localeCompare(b.sigId));
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeMapId, systemId]);
+  }, [activeMapId, systemId, systemClass]);
 
   useEffect(() => {
     if (!activeMapId) return;
@@ -1035,13 +1276,14 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     return () => window.removeEventListener('paste', handlePaste);
   }, [activeMapId, systemId, currentSystemId, mapSystems, processPaste, overwriteOnPaste, overwriteDelay, t]);
 
-  const addSig = async () => {
+  const addSig = () => {
     if (!activeMapId) return;
-    const sig = await api<Signature>(
-      `/api/maps/${activeMapId}/systems/${systemId}/signatures`,
-      { method: 'POST', body: JSON.stringify({}) },
-    );
-    setSigs((prev) => [...prev, sig]);
+    const now = new Date().toISOString();
+    setSigs((prev) => [...prev, {
+      id: DRAFT_PREFIX + crypto.randomUUID(), sigId: '', sigType: 'unknown', name: '', notes: '',
+      whType: '', whLeadsTo: '', ghostType: '', massStatus: '', timeStatus: '',
+      createdAt: now, updatedAt: now,
+    }]);
   };
 
   const confirm = (message: string, action: () => void) => {
@@ -1057,6 +1299,25 @@ export function SignaturePane({ systemId }: { systemId: string }) {
   // Bulk-assign a sig type to every selected row.
   const setSelectedType = (type: SigType) => {
     for (const id of selected) updateSig(id, { sigType: type });
+  };
+
+  // Holes that can still take a reserved number (drafts aren't saved yet).
+  const unnumbered = useMemo(
+    () => sigs.filter((s) => !isDraft(s.id) && chainStateOf(s).kind === 'reserve'),
+    [sigs, chainStateOf]);
+
+  // Number all: every hole without a number, statics first, then by sig ID.
+  const numberAll = async () => {
+    if (!activeMapId || !unnumbered.length) return;
+    try {
+      const order = numberAllOrder(unnumbered, systemStatics).map((s) => s.id);
+      const reserved = await reserveChainNumbers(activeMapId, systemId, order);
+      applyReserved(reserved);
+      const fresh = reserved.filter((r) => order.includes(r.id)).length;
+      toast.success(t('signatures.chainNumberedAll', { count: fresh }));
+    } catch {
+      toast.error(t('signatures.chainReserveFailed'));
+    }
   };
 
   const deleteAll = () => confirm(
@@ -1085,8 +1346,10 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     }
   };
 
+  const hasDrifterHoles = sigs.some(isDrifterHole);
+
   const sortedSigs = useMemo(() => {
-    const base = typeFilter.size ? sigs.filter((s) => typeFilter.has(s.sigType)) : sigs;
+    const base = typeFilter.size ? sigs.filter((s) => typeFilter.has(sigFilterKey(s))) : sigs;
     if (!sortCol) return base;
     return [...base].sort((a, b) => {
       const av = sigSortKey(a, sortCol).toLowerCase();
@@ -1096,28 +1359,23 @@ export function SignaturePane({ systemId }: { systemId: string }) {
     });
   }, [sigs, sortCol, sortDir, typeFilter]);
 
-  const startResize = (col: ColKey, e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const startX = e.clientX;
-    const startWidth = colWidths[col];
-    document.body.style.cursor = 'col-resize';
-    document.body.style.userSelect = 'none';
-
-    const onMove = (ev: MouseEvent) => {
-      const newWidth = Math.max(40, startWidth + ev.clientX - startX);
-      setColWidths((prev) => ({ ...prev, [col]: newWidth }));
-    };
-
-    const onUp = () => {
-      document.body.style.cursor = '';
-      document.body.style.userSelect = '';
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    };
-
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+  // A drag on a header's right edge (see utils/columnResize for which column
+  // it resizes). Widths are saved at 100% text size.
+  const resizer = (at: ColKey) => {
+    const target = edgeTarget(RESIZE_ORDER.filter(isColShown), filler, at);
+    if (!target) return null;
+    return (
+      <div
+        className="sig-th__resize"
+        onMouseDown={(e) => {
+          const th = e.currentTarget.closest('th');
+          const el = target.sign === 1 ? th : th?.nextElementSibling;
+          if (!el) return;
+          dragColumn(e, el, target.sign, (px) =>
+            setColWidths((prev) => ({ ...prev, [target.col]: Math.round(px / uiZoom) })));
+        }}
+      />
+    );
   };
 
   const sortInd = (col: SortCol) =>
@@ -1145,7 +1403,12 @@ export function SignaturePane({ systemId }: { systemId: string }) {
       <div className="sig-pane__controls">
       {canEdit && !isShareMode && (
         <div className="sig-pane__toolbar">
-          <button className="icon-btn" onClick={addSig} title={t('signatures.addSignature')}>{t('signatures.addSignature')}</button>
+          <button className="sig-toolbar-btn" onClick={addSig} title={t('signatures.addSignature')}>{t('signatures.addSignature')}</button>
+          {unnumbered.length > 0 && (
+            <button className="sig-toolbar-btn" onClick={() => void numberAll()} data-tooltip={t('signatures.chainNumberAllHint')}>
+              {t('signatures.chainNumberAll')}
+            </button>
+          )}
           <label
             className={`sig-overwrite-toggle${overwriteOnPaste ? ' sig-overwrite-toggle--active' : ''}`}
             data-tooltip={t('signatures.overwriteTooltip')}
@@ -1207,6 +1470,21 @@ export function SignaturePane({ systemId }: { systemId: string }) {
             >
               {t(`sigType.${type}`)}
             </button>
+          )).flatMap((chip, i) => (
+            SIG_TYPE_FILTER_ORDER[i] === 'wormhole' && hasDrifterHoles
+              ? [chip, (
+                <button
+                  key="drifter"
+                  type="button"
+                  className={`sig-filter-chip sig-filter-chip--wormhole${typeFilter.has('drifter') ? ' sig-filter-chip--active' : ''}`}
+                  aria-pressed={typeFilter.has('drifter')}
+                  data-tooltip={t('signatures.drifterChipHint')}
+                  onClick={() => toggleTypeFilter('drifter')}
+                >
+                  {t('signatures.drifterHoles')}
+                </button>
+              )]
+              : [chip]
           ))}
           {typeFilter.size > 0 && (
             <button type="button" className="sig-filter-clear" onClick={() => setTypeFilter(new Set())}>
@@ -1262,6 +1540,15 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                     <span>{t(labelKey)}</span>
                   </label>
                 ))}
+                <div className="sig-col-menu__sep" />
+                <label className="sig-col-menu__item">
+                  <input
+                    type="checkbox"
+                    checked={typeIcons}
+                    onChange={() => setTypeIcons(!typeIcons)}
+                  />
+                  <span>{t('signatures.groupIcons')}</span>
+                </label>
               </div>,
               document.body,
             )}
@@ -1288,15 +1575,15 @@ export function SignaturePane({ systemId }: { systemId: string }) {
             {!isShareMode && <col className="sig-col--check" />}
             <col style={{ width: colWidths.id }} />
             <col style={{ width: colWidths.type }} />
-            <col style={{ width: colWidths.whtype }} className="sig-col--whtype" />
-            {isColVisible('whstate') && <col style={{ width: colWidths.whstate }} />}
-            <col style={{ width: colWidths.leadsto }} />
+            {isColShown('whtype')  && <col style={{ width: colWidths.whtype }} className="sig-col--whtype" />}
+            {isColShown('whstate') && <col style={{ width: colWidths.whstate }} />}
+            {isColShown('leadsto') && <col style={{ width: colWidths.leadsto }} />}
             {!isShareMode && <col className="sig-col--bookmark" />}
-            {isColVisible('name')    && <col style={{ width: colWidths.name }} />}
-            {isColVisible('safe')    && <col style={{ width: colWidths.safe }} />}
-            {isColVisible('notes')   && <col style={{ width: colWidths.notes }} />}
-            {isColVisible('created') && <col style={{ width: colWidths.created }} />}
-            {isColVisible('updated') && <col style={{ width: colWidths.updated }} />}
+            {isColShown('name')    && <col style={{ width: colW('name') }} />}
+            {isColShown('safe')    && <col style={{ width: colWidths.safe }} />}
+            {isColShown('notes')   && <col style={{ width: colW('notes') }} />}
+            {isColShown('created') && <col style={{ width: colWidths.created }} />}
+            {isColShown('updated') && <col style={{ width: colWidths.updated }} />}
             {!isShareMode && <col className="sig-col--actions" />}
           </colgroup>
           <thead>
@@ -1315,56 +1602,62 @@ export function SignaturePane({ systemId }: { systemId: string }) {
               )}
               <th className="sig-th sig-th--sortable" onClick={() => handleSort('sigId')}>
                 {t('signatures.colId')}{sortInd('sigId')}
-                <div className="sig-th__resize" onMouseDown={(e) => startResize('id', e)} />
+                {resizer('id')}
               </th>
-              <th className="sig-th sig-th--sortable" onClick={() => handleSort('sigType')}>
-                {t('signatures.colType')}{sortInd('sigType')}
-                <div className="sig-th__resize" onMouseDown={(e) => startResize('type', e)} />
+              <th className="sig-th sig-th--sortable" onClick={() => handleSort('sigType')}
+                data-tooltip={typeIcons ? t('signatures.colType') : undefined}>
+                {/* The word doesn't fit over an icon-wide column. */}
+                {!typeIcons && t('signatures.colType')}{sortInd('sigType')}
+                {!typeIcons && resizer('type')}
               </th>
-              <th className="sig-th sig-th--sortable" onClick={() => handleSort('whType')}>
-                {t('signatures.colWh')}{sortInd('whType')}
-                <div className="sig-th__resize" onMouseDown={(e) => startResize('whtype', e)} />
-              </th>
-              {isColVisible('whstate') && (
+              {isColShown('whtype') && (
+                <th className="sig-th sig-th--sortable" onClick={() => handleSort('whType')}>
+                  {t('signatures.colWh')}{sortInd('whType')}
+                  {resizer('whtype')}
+                </th>
+              )}
+              {isColShown('whstate') && (
                 <th className="sig-th" title={t('signatures.colWhStateHint')}>
                   {t('signatures.colWhState')}
-                  <div className="sig-th__resize" onMouseDown={(e) => startResize('whstate', e)} />
+                  {resizer('whstate')}
                 </th>
               )}
-              <th className="sig-th sig-th--sortable" onClick={() => handleSort('whLeadsTo')}>
-                {t('signatures.colLeadsTo')}{sortInd('whLeadsTo')}
-                <div className="sig-th__resize" onMouseDown={(e) => startResize('leadsto', e)} />
-              </th>
+              {isColShown('leadsto') && (
+                <th className="sig-th sig-th--sortable" onClick={() => handleSort('whLeadsTo')}>
+                  {t('signatures.colLeadsTo')}{sortInd('whLeadsTo')}
+                  {resizer('leadsto')}
+                </th>
+              )}
               {/* Bookmark column — no title; the copy button aligns for every row. */}
               {!isShareMode && <th className="sig-th" />}
-              {isColVisible('name') && (
+              {isColShown('name') && (
                 <th className="sig-th sig-th--sortable" onClick={() => handleSort('name')}>
                   {t('signatures.colName')}{sortInd('name')}
-                  <div className="sig-th__resize" onMouseDown={(e) => startResize('name', e)} />
+                  {resizer('name')}
                 </th>
               )}
-              {isColVisible('safe') && (
+              {isColShown('safe') && (
                 <th className="sig-th" title={t('signatures.safeHint')}>
                   {t('signatures.colSafe')}
-                  <div className="sig-th__resize" onMouseDown={(e) => startResize('safe', e)} />
+                  {resizer('safe')}
                 </th>
               )}
-              {isColVisible('notes') && (
+              {isColShown('notes') && (
                 <th className="sig-th">
                   {t('signatures.colNotes')}
-                  <div className="sig-th__resize" onMouseDown={(e) => startResize('notes', e)} />
+                  {resizer('notes')}
                 </th>
               )}
-              {isColVisible('created') && (
+              {isColShown('created') && (
                 <th className="sig-th sig-th--sortable sig-th--time" onClick={() => handleSort('createdAt')}>
                   {t('signatures.colAge')}{sortInd('createdAt')}
-                  <div className="sig-th__resize" onMouseDown={(e) => startResize('created', e)} />
+                  {resizer('created')}
                 </th>
               )}
-              {isColVisible('updated') && (
+              {isColShown('updated') && (
                 <th className="sig-th sig-th--sortable sig-th--time" onClick={() => handleSort('updatedAt')}>
                   {t('signatures.colUpdated')}{sortInd('updatedAt')}
-                  <div className="sig-th__resize" onMouseDown={(e) => startResize('updated', e)} />
+                  {resizer('updated')}
                 </th>
               )}
               {!isShareMode && <th className="sig-cell--actions" />}
@@ -1404,12 +1697,14 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                 </td>
                 <td>
                   {isShareMode ? (
-                    <span className={`sig-text sig-text--type sig-select--type-${sig.sigType}`}>
-                      {sigTypeLabel(sig.sigType)}
+                    <span className={`sig-text sig-text--type sig-select--type-${sig.sigType}`}
+                      data-tooltip={typeIcons ? rowTypeLabel(sig, sig.sigType) : undefined}>
+                      {typeIcons ? <SigTypeIcon type={sig.sigType} /> : rowTypeLabel(sig, sig.sigType)}
                     </span>
                   ) : (
                     <Select
-                      className="sig-type-select"
+                      className={`sig-type-select${typeIcons ? ' sig-type-select--icons' : ''}`}
+                      title={typeIcons ? rowTypeLabel(sig, sig.sigType) : undefined}
                       value={sig.sigType}
                       onChange={(v) => {
                         const sigType = v as SigType;
@@ -1424,10 +1719,17 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                       }}
                       options={SIG_TYPE_OPTIONS.map((st) => ({
                         value: st,
-                        text:  sigTypeLabel(st),
+                        text:  rowTypeLabel(sig, st),
                         // Reuse the existing per-type colour classes so the value
-                        // stays tinted by type in the trigger and the list.
-                        label: <span className={`sig-select--type-${st}`}>{sigTypeLabel(st)}</span>,
+                        // stays tinted by type in the trigger and the list. The
+                        // list always shows icon + word; the trigger shows only
+                        // the word, or only the icon in icon mode (CSS).
+                        label: (
+                          <span className={`sig-type-opt sig-select--type-${st}`}>
+                            <SigTypeIcon type={st} />
+                            <span className="sig-type-opt__text">{rowTypeLabel(sig, st)}</span>
+                          </span>
+                        ),
                       }))}
                     />
                   )}
@@ -1435,28 +1737,31 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                 {/* The specific type within the row's group: a wormhole's
                     code, a ghost site's tier. Groups with no meaningful
                     sub-type leave it blank. */}
-                <td className="sig-td--wh">
-                  {sig.sigType === 'wormhole' && (
-                    isShareMode
-                      ? <span className="sig-text">{sig.whType || ''}</span>
-                      : <WormholeTypePicker
-                          value={sig.whType}
-                          statics={systemStatics}
-                          onChange={(whType, leadsTo) => updateSig(sig.id, {
-                            whType,
-                            ...(!sig.whLeadsTo && leadsTo ? { whLeadsTo: leadsTo } : {}),
-                          })}
-                        />
-                  )}
-                  {sig.sigType === 'ghost' && (
-                    <GhostTypeCell
-                      sig={sig}
-                      isShareMode={isShareMode}
-                      onChange={(ghostType) => updateSig(sig.id, { ghostType })}
-                    />
-                  )}
-                </td>
-                {isColVisible('whstate') && (
+                {isColShown('whtype') && (
+                  <td className="sig-td--wh">
+                    {sig.sigType === 'wormhole' && (
+                      isShareMode
+                        ? <span className="sig-text">{sig.whType || ''}</span>
+                        : <WormholeTypePicker
+                            value={sig.whType}
+                            statics={systemStatics}
+                            leadsToClass={leadsToClass(sig.whLeadsTo)}
+                            onChange={(whType) => {
+                              const whLeadsTo = leadsToForTypeChange(sig.whType, whType, sig.whLeadsTo, whTypes);
+                              updateSig(sig.id, { whType, ...(whLeadsTo !== undefined ? { whLeadsTo } : {}) });
+                            }}
+                          />
+                    )}
+                    {sig.sigType === 'ghost' && (
+                      <GhostTypeCell
+                        sig={sig}
+                        isShareMode={isShareMode}
+                        onChange={(ghostType) => updateSig(sig.id, { ghostType })}
+                      />
+                    )}
+                  </td>
+                )}
+                {isColShown('whstate') && (
                   <td className="sig-td--whstate">
                     <WhStateCell
                       sig={sig}
@@ -1467,30 +1772,61 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                     />
                   </td>
                 )}
-                <td className="sig-td--wh">
-                  {sig.sigType === 'wormhole' && (
-                    isShareMode
-                      ? <span className="sig-text">{sig.whLeadsTo || ''}</span>
-                      : <LeadsToDropdown
-                          value={sig.whLeadsTo}
-                          connectedSystems={connectedSystems}
-                          onChange={(leadsTo) => updateSig(sig.id, { whLeadsTo: leadsTo })}
-                        />
-                  )}
-                </td>
+                {isColShown('leadsto') && (
+                  <td className="sig-td--wh">
+                    {sig.sigType === 'wormhole' && (
+                      isShareMode
+                        ? <span className="sig-text">{sig.whLeadsTo || ''}</span>
+                        : <LeadsToDropdown
+                            value={sig.whLeadsTo}
+                            connectedSystems={connectedSystems}
+                            onChange={(leadsTo) => updateSig(sig.id, { whLeadsTo: leadsTo })}
+                          />
+                    )}
+                  </td>
+                )}
                 {/* Dedicated bookmark column so the button aligns for every sig
                     type: wormholes use the WH format, all other sigs the site
                     format. */}
-                {!isShareMode && (
-                  <td className="sig-td--bookmark">
-                    <button
-                      className="icon-btn"
-                      onClick={() => (sig.sigType === 'wormhole' ? copyBookmark(sig) : copySiteBookmark(sig))}
-                      title={t('signatures.copyBookmark')}
-                    ><CopyIcon size={12} weight="bold" /></button>
-                  </td>
-                )}
-                {isColVisible('name') && (
+                {!isShareMode && (() => {
+                  // L+1 on: a wormhole row shows its chain number, or +1 to
+                  // reserve one before anyone jumps it.
+                  const chain = sig.sigType === 'wormhole' ? chainStateOf(sig) : { kind: 'none' as const };
+                  if (chain.kind === 'reserve' && canEdit && !isDraft(sig.id)) {
+                    return (
+                      <td className="sig-td--bookmark">
+                        <button
+                          className="icon-btn sig-chain-btn sig-chain-btn--reserve"
+                          onClick={() => void reserveAndCopy(sig)}
+                          data-tooltip={t('signatures.chainReserve')}
+                        >+1</button>
+                      </td>
+                    );
+                  }
+                  if (chain.kind === 'number') {
+                    const clearable = chain.reserved && canEdit;
+                    return (
+                      <td className="sig-td--bookmark">
+                        <button
+                          className="icon-btn sig-chain-btn"
+                          onClick={() => copyBookmark(sig)}
+                          onContextMenu={clearable ? (e) => { e.preventDefault(); void clearReserved(sig); } : undefined}
+                          data-tooltip={t(clearable ? 'signatures.chainReservedClear' : 'signatures.chainNumbered', { label: chain.label })}
+                        >{chain.label}</button>
+                      </td>
+                    );
+                  }
+                  return (
+                    <td className="sig-td--bookmark">
+                      <button
+                        className="icon-btn"
+                        onClick={() => (sig.sigType === 'wormhole' ? copyBookmark(sig) : copySiteBookmark(sig))}
+                        title={t('signatures.copyBookmark')}
+                      ><CopyIcon size={20} weight="bold" /></button>
+                    </td>
+                  );
+                })()}
+                {isColShown('name') && (
                   <td>
                     {isShareMode ? (
                       <span className="sig-text">{sig.name}</span>
@@ -1504,8 +1840,8 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                     )}
                   </td>
                 )}
-                {isColVisible('safe') && <SafeCell sig={sig} />}
-                {isColVisible('notes') && (
+                {isColShown('safe') && <SafeCell sig={sig} />}
+                {isColShown('notes') && (
                   <td className="sig-notes-cell">
                     <NotesEditor
                       value={sig.notes}
@@ -1515,7 +1851,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                     />
                   </td>
                 )}
-                {isColVisible('created') && (
+                {isColShown('created') && (
                   <ElapsedCell
                     iso={sig.createdAt}
                     className={`sig-td--time${
@@ -1525,7 +1861,7 @@ export function SignaturePane({ systemId }: { systemId: string }) {
                     }`}
                   />
                 )}
-                {isColVisible('updated') && (
+                {isColShown('updated') && (
                   <ElapsedCell iso={sig.updatedAt} className="sig-td--time sig-td--updated" />
                 )}
                 {!isShareMode && (

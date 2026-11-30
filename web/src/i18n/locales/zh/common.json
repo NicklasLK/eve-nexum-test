@@ -7,11 +7,17 @@
     "showRoute": "显示{{mode}}路线",
     "hideRoute": "隐藏{{mode}}路线",
     "modeShortest": "最短",
+    "modeSafer": "规避危险",
     "modeSecure": "安全"
   },
   "account": {
     "switchCharacter": "切换角色",
     "addCharacter": "添加角色",
+    "shareSettings": "在角色间共享设置",
+    "shareSettingsHint": "开启后，此账号下的所有角色使用相同的设置（跳跃技能除外）。开启时会将最近修改过设置的角色的设置复制给其他角色。",
+    "shareSettingsFailed": "无法更改设置共享",
+    "installApp": "安装为应用",
+    "installAppHint": "在独立窗口中打开 Nexum，并在程序坞或任务栏中显示其图标。",
     "blocked": "已封禁",
     "characterAdded": "已添加 {{name}}",
     "switchTo": "切换到 {{name}}",
@@ -46,6 +52,28 @@
     "loading": "正在加载活动…",
     "peak": "峰值 {{value}}"
   },
+  "pvp": {
+    "loading": "正在加载 PvP 活动…",
+    "loadFailed": "无法加载 PvP 活动。",
+    "noHistory": "暂无 PvP 记录。从现在起会记录此处的玩家击杀。",
+    "noneInDays_one": "过去 1 天此处没有击杀。",
+    "noneInDays_other": "过去 {{count}} 天此处没有击杀。",
+    "busiestNow": "当前最活跃（{{time}}）",
+    "busiestNext": "最活跃时段 {{time}}，{{n}} 小时后",
+    "quietAhead": "未来 24 小时较为平静",
+    "killsInDays": "{{days}} 天内 {{n}} 次",
+    "recent": "实时数据：过去 24 小时 {{n}} 次",
+    "chartLabel": "未来 24 小时按时段的玩家击杀",
+    "barTitle": "{{day}} {{time}}：{{n}}",
+    "now": "现在",
+    "noteZkill": "按星期和小时统计 zKillboard 过去 90 天的击杀，以 {{zone}} 显示。颜色越热通常越活跃。",
+    "noteLive": "无法连接 zKillboard，因此使用此处目前记录的击杀。",
+    "timesIn": "时区",
+    "zoneAuto": "本地（{{zone}}）",
+    "zoneUtc": "EVE 时间（UTC）",
+    "zoneSearch": "搜索时区",
+    "zoneNoMatches": "没有匹配的时区"
+  },
   "addSystem": {
     "title": "添加星系",
     "systemName": "星系名称",
@@ -75,7 +103,8 @@
       "discord": "Discord",
       "audit": "审计日志",
       "flags": "标记预设",
-      "defaults": "默认布局"
+      "defaults": "默认布局",
+      "backgrounds": "背景"
     },
     "access": {
       "title": "登录访问",
@@ -126,8 +155,8 @@
       "syncing": "同步中…",
       "syncHint": "从 ESI 获取最新的军团/联盟联系人，使正声望检查使用最新数据。",
       "syncOk": "声望已同步 — {{count}} 个联系人。",
-      "syncNotInOrg": "你的角色不在此部署的军团/联盟中，因此无法读取其联系人。必须由已配置军团/联盟中拥有游戏内“联系人管理员”角色的成员登录并同步。",
-      "syncNoRole": "已同步，但你的角色无法读取军团/联盟联系人列表。它需要游戏内的 Contact Manager（军团）或联盟执行者角色以及 contacts 权限范围 — 基于声望的访问需要拥有这些权限的角色。",
+      "syncNotInOrg": "你的角色不在此部署的军团/联盟中，因此无法读取其联系人。已配置军团/联盟的任何成员都可以登录并同步，无需游戏内角色。",
+      "syncNoRole": "已同步，但你的角色无法读取军团/联盟联系人列表。请重新登录并允许读取军团和联盟联系人：基于声望的访问至少需要一名已允许的成员。",
       "syncFailed": "声望同步失败。",
       "readonlyNote": "此处添加的任何军团、联盟或角色最初都是只读的。必须至少登录一次，你才能为其分配角色（在“用户”标签中）。",
       "syncDelay": "提示：EVE 可能需要最多约 15 分钟才能将联系人更改发布到 ESI，因此你刚在游戏内设置的声望在同步后可能还不会显示。",
@@ -150,7 +179,10 @@
       "inviteMailSubject": "Nexum 邀请",
       "inviteMailBody": "来和我们一起使用 Nexum 绘制星图 —— 一款面向 EVE 的实时虫洞地图工具。\n\n你的访问权限已经配置好了：使用 EVE SSO 登录即可看到地图。\n\n%URL%",
       "inviteMailNoClient": "EVE 无法连接到你的游戏客户端。请打开 EVE 并使用与登录 Nexum 相同的角色登录，然后重试。",
-      "inviteMailScope": "你的 EVE 会话早于打开窗口所需的权限。请退出 Nexum 后重新登录，然后重试。"
+      "inviteMailScope": "打开 EVE 邮件还需要一项权限，Nexum 只向管理员请求。允许后请重新发送邀请。",
+      "inviteMailAllow": "允许邀请邮件",
+      "noOrgReadersCorp": "你的军团中没有人允许 Nexum 读取军团和联盟声望，因此军团的联系人列表无法保持更新，基于声望的准入也不会让任何新成员进入。任何成员都可以通过其角色旁的钥匙按钮允许。",
+      "noOrgReadersAlliance": "你的联盟中没有人允许 Nexum 读取军团和联盟声望，因此联盟的联系人列表无法保持更新，基于声望的准入也不会让任何新成员进入。任何成员都可以通过其角色旁的钥匙按钮允许。"
     },
     "loading": "加载中…",
     "exportCsv": "导出为 CSV",
@@ -215,7 +247,8 @@
       "tabs": {
         "users": "用户",
         "systems": "星系",
-        "ghostSites": "幽灵站点"
+        "ghostSites": "幽灵站点",
+        "usage": "使用情况"
       },
       "filter": "筛选",
       "window": "时间段",
@@ -225,11 +258,16 @@
         "24h": "过去 24 小时",
         "week": "过去一周",
         "month": "过去一月",
+        "quarter": "过去一季",
         "year": "过去一年"
       },
       "userFilters": {
         "all": "所有用户",
-        "logins": "登录",
+        "active": "活跃",
+        "inactive": "不活跃",
+        "new": "新用户",
+        "systemsAdded": "添加的星系",
+        "systemsDeleted": "删除的星系",
         "signatures": "信号",
         "structures": "建筑"
       },
@@ -248,6 +286,10 @@
         "totalUsers": "用户总数",
         "uniqueCorps": "独立军团数",
         "uniqueAlliances": "独立联盟数",
+        "activeInWindow": "活跃",
+        "sigsInWindow": "已扫描信号",
+        "addedInWindow": "已添加星系",
+        "deletedInWindow": "已删除星系",
         "colCharacter": "角色",
         "colCorp": "军团",
         "colAlliance": "联盟",
@@ -270,6 +312,7 @@
           "hour24": "每小时信号数（过去 24 小时）",
           "dayWeek": "每日信号数（过去一周）",
           "dayMonth": "每日信号数（过去一月）",
+          "weekQuarter": "每周信号数（过去一季）",
           "monthYear": "每月信号数（过去一年）",
           "monthAll": "每月信号数（全部时间）"
         },
@@ -317,6 +360,10 @@
       "broadcastK162Hint": "开启后，被识别为 K162 的信号会在其目的地确定时发布到 Discord。默认关闭。",
       "broadcastExits": "播报 k-space 出口",
       "broadcastExitsHint": "开启后，凡是揭示出安全等级不低于下方设定的 k-space 出口的连接，都会发布一份路线摘要：出口、前往的路径和最近的贸易枢纽。默认关闭；无论是否开启，连接本身都会照常播报。",
+      "broadcastEol": "播报寿命将尽的虫洞",
+      "broadcastEolHint": "开启后，当飞行员将虫洞标记为寿命将尽（少于 4 小时或少于 1 小时）时，会发布到连接 Webhook。默认关闭。",
+      "broadcastThera": "播报通往 Thera 和 Turnur 的虫洞",
+      "broadcastTheraHint": "开启后，通往 Thera 或 Turnur 的新虫洞会作为 Thera/Turnur 提醒发布到连接 Webhook，即使上方的虫洞筛选会将其排除。默认关闭。",
       "webhooks": "Webhook",
       "webhooksHint": "通知发布的位置。为每个频道粘贴 Discord Webhook URL；留空则关闭该类型。",
       "connectionsWebhook": "连接（K162 + 新连接）",
@@ -337,7 +384,13 @@
       "colMap": "地图",
       "colExclude": "排除",
       "killWebhook": "击杀 Webhook",
-      "killMinIsk": "最低 ISK"
+      "killMinIsk": "最低 ISK",
+      "specialWebhook": "特殊击杀 Webhook",
+      "specialWebhookHint": "值得提醒的击杀，无论价值多少都会发布——例如发到开启提醒的频道。选择哪些算作特殊：",
+      "specialCapital": "旗舰",
+      "specialBillion": "10 亿+ ISK",
+      "specialDictor": "拦截舰 / 重拦",
+      "specialSmartbomb": "立体炸弹"
     },
     "roles": {
       "button": "角色说明？",
@@ -394,6 +447,27 @@
       "saved": "已保存",
       "loadFailed": "无法加载默认值。",
       "saveFailed": "无法保存默认值。"
+    },
+    "backgrounds": {
+      "title": "地图背景",
+      "noOrg": "地图背景仅适用于军团和联盟部署。",
+      "loadFailed": "无法加载背景。",
+      "saveFailed": "无法保存该更改。",
+      "tooBig": "图片太大（最大 20 MB）。",
+      "unreadable": "无法使用该图片。请尝试 PNG、JPEG 或 WebP。",
+      "hintCorp": "最多 {{max}} 张图片，供你的军团成员显示在地图后面。成员默认看到默认图片，除非他们在设置中选择其他图片或不显示。",
+      "hintAlliance": "最多 {{max}} 张图片，供你的联盟成员显示在地图后面。成员默认看到默认图片，除非他们在设置中选择其他图片或不显示。",
+      "hintMembers": "图片在上传前会被缩小。飞行员在自己设备上设置的图片优先。",
+      "namePlaceholder": "名称（可选）",
+      "name": "名称",
+      "makeDefault": "设为默认",
+      "unsetDefault": "取消默认",
+      "remove": "移除",
+      "default": "默认",
+      "noDefault": "没有默认：成员不会看到图片，除非自己选择。",
+      "add": "添加图片…",
+      "working": "处理中…",
+      "count": "{{n}} / {{max}}"
     }
   },
   "anomType": {
@@ -474,6 +548,140 @@
     "revokeFailed": "无法撤销密钥。请重试。",
     "disabled": "API 密钥已禁用"
   },
+  "audit": {
+    "title": "变更日志",
+    "titleFor": "变更日志 — {{name}}",
+    "hint": "最近 {{days}} 天的变更。移动星系和自动清理不会被记录。",
+    "sidebarHint": "谁在这张地图上添加、删除或修改了什么。",
+    "open": "打开变更日志",
+    "filter": "显示",
+    "empty": "暂无记录。",
+    "loading": "加载中…",
+    "loadMore": "加载更早记录",
+    "unknownPilot": "未知飞行员",
+    "viaApi": "API",
+    "on": "开",
+    "off": "关",
+    "cleared": "已清除",
+    "kind": {
+      "all": "全部变更",
+      "system": "星系",
+      "connection": "连接",
+      "signature": "信号",
+      "anomaly": "异常",
+      "structure": "建筑",
+      "chain": "链路",
+      "map": "地图设置",
+      "share": "共享"
+    },
+    "action": {
+      "system": {
+        "add": "添加了 {{subject}}",
+        "update": "修改了 {{subject}}",
+        "remove": "删除了 {{subject}}",
+        "restore": "恢复了 {{subject}}"
+      },
+      "connection": {
+        "add": "连接了 {{subject}}",
+        "update": "修改了 {{subject}}",
+        "remove": "断开了 {{subject}}",
+        "restore": "重新连接了 {{subject}}"
+      },
+      "signature": {
+        "add": "添加了信号 {{subject}}",
+        "update": "修改了信号 {{subject}}",
+        "remove": "删除了信号 {{subject}}"
+      },
+      "anomaly": {
+        "add": "添加了异常 {{subject}}",
+        "update": "修改了异常 {{subject}}",
+        "remove": "删除了异常 {{subject}}"
+      },
+      "structure": {
+        "add": "添加了建筑 {{subject}}",
+        "update": "修改了建筑 {{subject}}",
+        "remove": "删除了建筑 {{subject}}"
+      },
+      "chain": {
+        "add": "保存了链路 {{subject}}",
+        "update": "修改了链路 {{subject}}",
+        "remove": "删除了链路 {{subject}}"
+      },
+      "map": {
+        "update": "修改了地图设置",
+        "merge": "合并了 {{subject}}",
+        "scoutCleanup": "清理了 {{subject}} 虫洞",
+        "paste": "从 {{subject}} 粘贴了星系"
+      },
+      "share": {
+        "add": "与 {{subject}} 共享了地图",
+        "remove": "停止与 {{subject}} 共享",
+        "link": {
+          "create": "创建了直播链接",
+          "update": "修改了直播链接",
+          "revoke": "撤销了直播链接"
+        }
+      }
+    },
+    "field": {
+      "name": "名称",
+      "alias": "别名",
+      "notes": "备注",
+      "status": "状态",
+      "isHome": "家",
+      "locked": "锁定",
+      "intel": "情报",
+      "tag": "标记",
+      "labels": "标签",
+      "customLabels": "自定义标签",
+      "connectionType": "跳跃类型",
+      "massStatus": "质量",
+      "timeStatus": "寿命",
+      "size": "尺寸",
+      "type": "虫洞类型",
+      "massUsed": "已用质量",
+      "eolAt": "EOL 时间",
+      "lifetimeExpiresAt": "到期",
+      "broken": "已断开",
+      "flagIcon": "旗帜图标",
+      "flagNote": "旗帜备注",
+      "flagBlink": "旗帜闪烁",
+      "flagColor": "旗帜颜色",
+      "sourceSignatureId": "起点信号",
+      "targetSignatureId": "终点信号",
+      "sigId": "信号 ID",
+      "sigType": "分组",
+      "whType": "虫洞类型",
+      "whLeadsTo": "通往",
+      "ghostType": "幽灵站点",
+      "anomId": "异常 ID",
+      "anomType": "类型",
+      "structureType": "建筑类型",
+      "ownerCorp": "所有者",
+      "eveId": "EVE ID",
+      "systemIds": "星系",
+      "connectionIds": "连接",
+      "allowAsMergeSource": "合并来源",
+      "allowAsMergeDestination": "合并目标",
+      "lazyRemoveWormholes": "延迟移除虫洞",
+      "collapseGraceHours": "坍塌宽限（小时）",
+      "bookmarkFormat": "书签格式",
+      "siteBookmarkFormat": "站点书签格式",
+      "skipKspace": "跳过 K 空间",
+      "crossMapSync": "跨地图同步",
+      "expiryHours": "到期（小时）",
+      "includeSigs": "信号",
+      "includeBridges": "跳桥",
+      "includeNotes": "备注",
+      "includeStructures": "建筑",
+      "kind": "共享对象",
+      "canWrite": "可编辑",
+      "systems": "星系",
+      "connections": "连接",
+      "signatures": "信号",
+      "structures": "建筑"
+    }
+  },
   "chainExits": {
     "title": "链路出口",
     "noExits": "此链中没有 K空间出口。",
@@ -516,7 +724,7 @@
     "title": "克隆体",
     "medical": "医疗克隆",
     "jumpClone": "跳跃克隆",
-    "none": "未找到克隆体。如果一直为空，请退出并重新登录以授予克隆体权限。",
+    "none": "未找到克隆体。",
     "unknownLocation": "位置不可用",
     "implants": "{{count}} 个植入体",
     "implants_other": "{{count}} 个植入体",
@@ -532,7 +740,52 @@
     "onList": "在列表中",
     "noMatch": "没有星系匹配「{{query}}」",
     "allMaps": "跨所有地图计算路线",
-    "allMapsHint": "距离可以使用你能看到的任何地图上的虫洞链，而不仅是当前打开的地图。关闭后将只通过屏幕上的地图计算路线。"
+    "allMapsHint": "距离可以使用你能看到的任何地图上的虫洞链，而不仅是当前打开的地图。关闭后将只通过屏幕上的地图计算路线。",
+    "suggest": {
+      "failed": "无法加载建议，请稍后再试。",
+      "loading": "正在查找最近的星系……",
+      "quietHint": "过去一小时内没有玩家击杀。",
+      "concordHint": "在此出售 DED 安全标签以提高你的安全等级。",
+      "sections": {
+        "hub": "交易中心",
+        "hub2": "次级交易中心",
+        "blueloot": "蓝色战利品收购点",
+        "a0": "A0 星系",
+        "highsec": "高安",
+        "lowsec": "低安",
+        "nullsec": "00 区",
+        "station": "NPC 空间站",
+        "service": "提供服务的空间站",
+        "concord": "CONCORD LP 商店",
+        "clone": "你的跳跃克隆",
+        "thera": "Thera 入口",
+        "turnur": "Turnur 入口",
+        "incursion": "入侵",
+        "structure": "你军团的建筑",
+        "quiet": "安静星系",
+        "region": "最近的星域"
+      },
+      "services": {
+        "cloning": "克隆舱（跳跃克隆）",
+        "repair": "维修",
+        "fitting": "装配",
+        "market": "市场",
+        "reprocessing": "提炼",
+        "insurance": "保险"
+      },
+      "none": {
+        "clone": "你没有跳跃克隆。",
+        "clonesOff": "你的角色尚未向 nexum 共享克隆信息。",
+        "blueloot": "蓝色战利品收购点列表尚未就绪，更新后几小时内会补全。",
+        "scout": "从这里无法到达任何开放的连接。",
+        "structure": "nexum 不知道你军团的任何建筑。",
+        "incursion": "从这里无法到达任何入侵。",
+        "generic": "从这里无法到达。"
+      }
+    },
+    "inWormhole": "你在虫洞中，那里没有星门。在路线设置中开启“包含虫洞链”，即可通过已绘制的链计算跳跃数；或在地图上右键点击一个出口，选择“从这里规划路线”。",
+    "notOnMap": "你所在的星系不在当前打开的地图上。请打开含有你的链的地图，或开启“跨所有地图计算路线”。",
+    "holeNotMapped": "你所在的星系不在你能看到的任何地图上，因此从这里无法到达任何地方。请绘制你的链，或右键点击一个出口并选择“从这里规划路线”。"
   },
   "commandPalette": {
     "placeholder": "搜索星系和地图…",
@@ -619,8 +872,10 @@
     "collapseConfirmStrand": " 你的关洞船会被困在对侧。",
     "collapseConfirmHome": " 你的关洞船停在本侧。",
     "rollIt": "执行通过",
-    "removeConnection": "移除连接",
+    "removeConnection": "仅移除连接",
+    "removeConnectionAndSigs": "移除连接和信号",
     "brokenNotice": "连接已断开——支撑它的虫洞信号已被删除。保留在地图上，但已从路由中隔离。",
+    "brokenNoticeRolled": "连接已坍塌——滚洞计算器记录的质量已足以关闭它。保留在地图上，但已从路由中隔离。如果是误操作，请撤销上一次通过。",
     "flagLabel": "标记",
     "flagAdd": "添加标记",
     "flagNotePlaceholder": "例如：请勿滚洞 - 舰队即将抵达",
@@ -630,7 +885,10 @@
     "restore": "恢复",
     "restoreTitle": "清除断开标记，重新将其视为活动连接",
     "gateNote": "普通星门 — 无虫洞数据可追踪。",
-    "jumpgateNote": "Ansiblex 跳桥 — 无虫洞数据可追踪。"
+    "gateProtected": "星门连接在游戏中真实存在，无法删除或更改。",
+    "jumpgateNote": "Ansiblex 跳桥 — 无虫洞数据可追踪。",
+    "massUsedLabel": "已用",
+    "massUsedTitle": "已经通过的质量，单位为百万千克。如果你知道（例如从跳跃记录中），就填写进来，计算器会从这里继续算。"
   },
   "contentFilter": {
     "hint": "按扫描到的内容突出显示星系。选择信号或异常空间类型，或搜索地点名称；匹配的星系保持高亮，其余的淡出。",
@@ -641,7 +899,9 @@
     "matchCount_other": "{{count}} 个星系匹配",
     "clear": "清除筛选",
     "holes": "虫洞",
-    "undivedWh": "未探索"
+    "undivedWh": "未探索",
+    "wormholeTip": "有任意虫洞信号的星系，无论是否已扫描、是否已跳过",
+    "undivedWhTip": "有尚未有人穿过的虫洞的星系"
   },
   "copyMap": {
     "title": "复制地图",
@@ -723,6 +983,8 @@
     "clearIntel": "清除情报",
     "lockSystem": "锁定星系",
     "unlockSystem": "解锁星系",
+    "keepSystem": "保留星系",
+    "unkeepSystem": "取消保留星系",
     "removeSystem": "移除星系",
     "connectTo": "连接到星系…",
     "connectToHint": "点击要与 {{system}} 相连的星系 —— 按 Esc 取消",
@@ -742,9 +1004,12 @@
     "optimizeConnections": "优化连接",
     "spreadNodes": "散开节点",
     "removeOrphans": "移除孤立星系 ({{count}})",
-    "removeOrphansConfirm": "移除 {{count}} 个孤立星系？它们没有有效连接（没有连接，或只有断开的连接）。母星系和锁定星系将保留。此操作可撤销。",
+    "removeOrphansConfirm": "移除 {{count}} 个孤立星系？它们没有有效连接（没有连接，或只有断开的连接），或被断开的连接与母星系隔开。母星系、已锁定和标记保留的星系，以及你的关注列表中点名的星系，都不会被移除。此操作可撤销。",
+    "keyDeleteConfirmOne": "删除 {{name}}？此操作可撤销。",
+    "keyDeleteConfirmMany": "删除 {{count}} 个星系？此操作可撤销。",
     "removeStranded": "移除与母星系失联的星系 ({{count}})",
-    "removeStrandedConfirm": "移除 {{count}} 个无法返回 {{home}} 的星系？母星系和已锁定的星系会保留。这是批量删除——撤销会逐个恢复，且仅保留最近 50 次删除。",
+    "removeStrandedNoHome": "移除与母星系失联的星系（请先设置母星系）",
+    "removeStrandedConfirm": "移除 {{count}} 个无法返回 {{home}} 的星系？母星系、已锁定和标记保留的星系，以及你的关注列表中点名的星系，都不会被移除。这是批量删除——撤销会逐个恢复，且仅保留最近 50 次删除。",
     "labels": "标签",
     "customLabel": "自定义标签",
     "clearLabels": "清除",
@@ -754,7 +1019,22 @@
     "jumpRangeFrom": "从此处的跳跃范围",
     "jumpCyno": "Cyno 跳跃",
     "jumpRangeClear": "清除跳跃范围",
-    "copyName": "复制星系名称"
+    "copyName": "复制星系名称",
+    "copySystems": "复制星系（{{count}}）",
+    "copiedSystems": "已复制星系：{{count}}。在另一张地图上按 Ctrl+V 粘贴。",
+    "copySystemsFailed": "无法复制这些星系。",
+    "pasteSystems": "粘贴星系",
+    "pastedSystems": "已粘贴。新增星系：{{systems}}，连接：{{connections}}，信号：{{signatures}}。",
+    "pastedNothing": "没有可添加的内容：这张地图已包含你粘贴的全部内容。",
+    "pasteSystemsFailed": "无法粘贴这些星系。",
+    "pasteSystemsNoRights": "你的角色不能向这张地图添加星系。",
+    "pasteUseKeys": "你的浏览器不允许 nexum 读取剪贴板。请改为在地图上按 Ctrl+V（Mac 上为 Cmd+V）。",
+    "pasteNoSystems": "剪贴板上没有复制的星系。请先右键点击星系并选择“复制星系”。",
+    "exportSystems": "导出星系（{{count}}）…",
+    "importSystems": "导入星系…",
+    "routeFromHere": "从这里规划路线",
+    "stopRouteFromHere": "停止从这里规划路线",
+    "routeToHere": "规划路线到这里"
   },
   "customIntel": {
     "title": "自定义情报",
@@ -774,6 +1054,65 @@
     "signInMore": "登录以查看击杀、信号、建筑、活动、主权等更多内容。",
     "addSystemHere": "在此添加星系",
     "addSystemLimit": "添加星系（已达 {{max}} 上限）"
+  },
+  "dscan": {
+    "title": "定向扫描分析",
+    "landingLink": "定向扫描分析",
+    "intro": "粘贴定向扫描结果或本地频道的飞行员列表。你会得到一份统计，以及一个在接下来 24 小时内任何人都能打开的链接。",
+    "placeholder": "在此粘贴定向扫描或本地列表",
+    "analyse": "分析",
+    "analysing": "正在分析...",
+    "attachTo": "附加到 {{system}}",
+    "newScan": "新扫描",
+    "loading": "正在加载扫描...",
+    "backToMap": "返回地图",
+    "home": "首页",
+    "shareLink": "此扫描的链接",
+    "copyLink": "复制链接",
+    "linkCopied": "链接已复制",
+    "copyFailed": "无法复制链接",
+    "openInNewTab": "在新标签页中打开",
+    "kindDscan": "定向扫描",
+    "kindLocal": "本地",
+    "scanned": "扫描于 {{ago}}",
+    "filterLabel": "显示",
+    "filterAll": "全部",
+    "filterOnGrid": "同屏",
+    "filterOffGrid": "非同屏",
+    "onGridHint": "同屏指 {{km}} km 以内。",
+    "hullMass": "船体质量",
+    "noMassData": "无质量数据：{{n}}",
+    "total": "总计",
+    "nothingInRange": "此范围内没有目标。",
+    "unknownGroup": "未知",
+    "pilots": "飞行员",
+    "alliances": "联盟",
+    "corps": "军团",
+    "notFound": "未找到",
+    "notFoundHint": "未找到的名字",
+    "noAlliance": "无联盟",
+    "systemSection": "定向扫描",
+    "systemNone": "过去 24 小时内没有扫描。",
+    "summaryDscan": "舰船：{{ships}} / 目标：{{total}}",
+    "summaryLocal": "本地：{{n}} 名飞行员",
+    "sections": {
+      "ships": "舰船",
+      "structures": "建筑",
+      "deployables": "可部署物",
+      "drones": "无人机和铁骑舰载机",
+      "other": "其他"
+    },
+    "errors": {
+      "empty": "没有可分析的内容。请先粘贴定向扫描或本地列表。",
+      "unrecognised": "这看起来不像定向扫描或本地列表。",
+      "tooMany": "粘贴的内容太长。",
+      "lookupFailed": "暂时无法查询这些飞行员。请一分钟后重试。",
+      "rateLimited": "扫描次数过多。请稍候再试。",
+      "failed": "无法分析粘贴的内容。",
+      "notFound": "此扫描不存在。",
+      "expired": "此扫描已过期。扫描会保留 24 小时。",
+      "loadFailed": "无法加载此扫描。"
+    }
   },
   "duration": {
     "seconds": "{{value}}s",
@@ -918,7 +1257,39 @@
     "noKillsOnRecord": "无击杀记录。",
     "noKillsNpc": "过去 24 小时内无击杀 — {{count}} 个纯 NPC 已隐藏。",
     "showThem": "显示它们",
-    "loadMore": "加载更多（剩余 {{count}}）"
+    "loadMore": "加载更多（剩余 {{count}}）",
+    "scopeLabel": "显示击杀范围",
+    "scopeSystem": "此星系",
+    "scopeMap": "整张地图",
+    "windowLabel": "时间范围",
+    "window": {
+      "1h": "1小时",
+      "24h": "24小时",
+      "7d": "7天"
+    },
+    "showingOf": "{{total}} 次击杀中的 {{shown}} 次",
+    "tags": {
+      "gate": "星门",
+      "hic": "HIC",
+      "dic": "拦截",
+      "sb": "SB",
+      "npc": "NPC",
+      "solo": "单杀",
+      "ganked": "Gank",
+      "awox": "内鬼",
+      "padding": "刷分"
+    },
+    "tagTips": {
+      "gate": "在星门处被击杀",
+      "hic": "击杀邮件中有重型拦截舰",
+      "dic": "击杀邮件中有拦截舰",
+      "sb": "被智能炸弹击杀",
+      "npc": "击杀邮件中只有 NPC",
+      "solo": "仅一名攻击者",
+      "ganked": "被 Gank 击杀：CONCORD 出现在击毁报告上",
+      "awox": "被自己的军团或联盟击杀",
+      "padding": "zKillboard 将其标记为刷分：用来刷战绩的无价值击杀"
+    }
   },
   "labelsDialog": {
     "title": "自定义标签",
@@ -935,9 +1306,8 @@
     "tagline": "EVE Online 的虫洞链路绘图",
     "demoNote": "◈ 交互式演示 — 简化预览。登录以使用信号、击杀动态、连接跟踪、活动历史等更多功能。",
     "cta": {
-      "continueAs": "继续身份",
+      "logBackIn": "重新登录",
       "sessionExpired": "会话已过期 — 点击你的头像通过 EVE SSO 重新登录。",
-      "switchChar": "用其他角色登录",
       "secureLogin": "安全的 EVE SSO 登录 — 不存储任何密码。仅角色身份。",
       "loginAlt": "使用 EVE Online 登录",
       "joinDiscord": "加入 Nexum Discord"
@@ -960,7 +1330,8 @@
       "about": "关于 Nexum",
       "aboutMe": "关于我",
       "techStack": "技术栈",
-      "faqs": "常见问题"
+      "faqs": "常见问题",
+      "desktop": "仅限桌面应用"
     },
     "features": {
       "interactiveMap": {
@@ -985,7 +1356,7 @@
       },
       "multiSelect": {
         "title": "多选批量操作",
-        "desc": "Shift+点击选择多个星系或信号，然后在单次操作中批量指定类型、删除或重命名。"
+        "desc": "按住 Shift 或 Cmd / Ctrl 点击以选择多个星系或信号，然后在单次操作中批量指定类型、删除或重命名。"
       },
       "pngExport": {
         "title": "PNG 导出",
@@ -1013,7 +1384,7 @@
       },
       "crossMapSync": {
         "title": "跨地图同步",
-        "desc": "同一个星系出现在多个地图上？开启此选项后，在一个地图上扫描它，其信号与异常空间就会复制到你其他地图上的同一星系 — 个人地图与你的其他个人地图同步，军团地图与军团的地图同步。非破坏性：只会添加缺失的条目并填补空白，绝不覆盖你已输入的内容，也不会删除任何东西。"
+        "desc": "同一个星系出现在多个地图上？开启后，在一个地图上扫描它，其信号和异常空间就会复制到你其他地图上的同一星系。个人地图与你的其他个人地图同步（包括你小号的），军团或联盟地图与同类且已开启同步的其他地图同步。它只会添加缺失的条目并填补空白，绝不覆盖或删除任何内容。"
       },
       "realtime": {
         "title": "实时协作",
@@ -1025,15 +1396,15 @@
       },
       "rbac": {
         "title": "基于角色的访问",
-        "desc": "四个等级 — readonly、edit、full、admin — 管控军团地图操作。无论角色如何，个人地图始终属于你。"
+        "desc": "只读、贡献者、编辑、完全和管理员，在联盟部署中还有联盟管理员。贡献者负责保持信号、异常空间和建筑的更新，并通过实际飞行来绘制链条，但不能手动改动其结构。无论角色如何，个人地图始终属于你。"
       },
       "systemPanel": {
         "title": "星系面板",
-        "desc": "每星系的卡片，包含信号、建筑、NPC 空间站、笔记、killboard 和活动图表。卡片可通过拖放重新排序，并按用户保存。"
+        "desc": "每个星系的卡片，包含信号、异常空间、建筑、NPC 空间站、笔记、killboard、PvP 活动、定向扫描和活动图表，并附有 Dotlan、zKillboard 和 anoik.is 链接。卡片可通过拖放重新排序，并按用户保存。"
       },
       "sigMgmt": {
         "title": "信号管理",
-        "desc": "直接从探针扫描器粘贴。跟踪每个信号的创建 / 更新时长，自动删除重新粘贴中缺失的信号，并支持多选的批量类型指定。"
+        "desc": "直接从探针扫描器粘贴。显示每个信号由谁扫描及其存在时长，可在宽限期后移除重新粘贴中缺失的信号，两名飞行员同时粘贴时也绝不会重复信号。可从任意一行复制可直接粘贴的书签名称，使用你自己的格式或地图的格式。"
       },
       "structImport": {
         "title": "建筑导入",
@@ -1045,15 +1416,15 @@
       },
       "activityCharts": {
         "title": "活动图表",
-        "desc": "每星系跳跃、舰船 / 太空舱击杀和 NPC 击杀的 24 小时滚动历史，每小时从 ESI 轮询。轮询器为每个 K空间星系持久化数据 — 不仅是有人打开过的 — 因此你一查看新星系图表就会填充。"
+        "desc": "每个星系跳跃、舰船 / 太空舱击杀和 NPC 击杀的 24 小时滚动历史，每小时从 ESI 为每个 K空间星系轮询。可按你自己的顺序堆叠显示，或合并在同一组坐标轴上，悬停时显示精确数值。"
       },
       "sovStation": {
         "title": "主权与空间站数据",
-        "desc": "实时的联盟 / 军团 / 势力主权信息和 NPC 空间站服务，配有游戏内航路点和目的地操作。"
+        "desc": "实时的联盟 / 军团 / 势力主权信息，包括枢纽的 ADM 及其下一个易损窗口，以及 NPC 空间站服务，配有游戏内航路点和目的地操作。"
       },
       "killboard": {
         "title": "Killboard 面板",
-        "desc": "每星系最近的 zKillboard 活动，纯 NPC 击杀默认隐藏（可切换以包含）。当链中有敌对方或友军被杀时行会染红；当友军得手或敌方阵亡时染蓝。最近的击杀也会作为高亮浮现在地图上。"
+        "desc": "某个星系或你整张地图最近一小时、一天或一周内来自 zKillboard 和实时推送的击杀。发生在星门上或涉及 HIC、拦截舰或智能炸弹的击杀会被标记。NPC 击杀默认隐藏。涉及敌对方或蓝色友军阵亡时行会染红，友军得手时染蓝。"
       },
       "effectDigest": {
         "title": "全链效应摘要",
@@ -1064,8 +1435,8 @@
         "desc": "你的 EVE 联系人列表（个人、军团和联盟 — 登录时通过 ESI 获取，可按需重新拉取）驱动一个全链视觉层。主权持有者显示内联的 P/C/A 声望标记；通过其 EVE 建筑 ID 解析的建筑按所有者军团声望着色；主权持有星系的节点会获得彩色光环，使敌对领地在地图上一目了然。"
       },
       "scout": {
-        "title": "侦察连接",
-        "desc": "Thera 和 Turnur 的 Eve-Scout 公开连接会显示到侧栏，便于你直接跳向已知的洞。"
+        "title": "Thera 与 Turnur 连接",
+        "desc": "Eve-Scout 公开的 Thera 和 Turnur 连接，附有两端的信号 ID 以及经由枢纽的路线。一键将其复制到你的地图（eve-scout 不再列出的洞会被清理掉），并可将某个洞报告为已坍塌，使路线规划不再使用它。"
       },
       "a0": {
         "title": "A0 恒星检测",
@@ -1089,11 +1460,11 @@
       },
       "discordNotif": {
         "title": "Discord 通知",
-        "desc": "将军团链情报推送到 Discord 频道，即使无人盯着标签页警报也能送达。在收到入向 K162 或新虫洞连接时于服务器端触发，仅限军团地图。管理员从管理面板筛选哪些星域和地图通知。尽力而为且遵守速率限制；像星域生成这样的批量操作绝不会刷屏。"
+        "desc": "将链条情报推送到 Discord 频道，即使无人盯着标签页，警报也能送达：新连接和 K162、带路线的新 K空间出口、链条上的击杀和特殊击杀、进入寿命终结的洞，以及新的 Thera 和 Turnur 洞。管理员可选择哪些地图和星域发送通知。"
       },
       "routePlanner": {
         "title": "路线规划器",
-        "desc": "服务器端对星门加上你的实时链进行 BFS，因此一条穿过虫洞跳的路线只需一次点击。"
+        "desc": "选择任意两个星系，即可获得经由星门、你的虫洞链条、Thera、Turnur 和 Ansiblex 跳桥的路线。可通过你给星系起的别名查找星系，并保存你常飞的路线。"
       },
       "locationTracking": {
         "title": "位置跟踪",
@@ -1117,7 +1488,7 @@
       },
       "killHighlights": {
         "title": "最近击杀高亮",
-        "desc": "过去一小时内有击杀的星系会获得彩色光环，让你一眼看出整条链上的新鲜活动。"
+        "desc": "有击杀的星系会在地图上显示一把剑及其 24 小时击杀数，本小时内发生过战斗时会高亮显示，并以彩色光环标示整条链条上的新鲜活动。"
       },
       "userStats": {
         "title": "用户统计窗口",
@@ -1132,8 +1503,8 @@
         "desc": "首页挂载了一个不可编辑的演示地图，让访客在登录前就能看到该工具的功能。"
       },
       "sidebar": {
-        "title": "可折叠侧栏",
-        "desc": "地图选项、连接、接近警报、陈旧星系淡化和快捷键各自独立展开或折叠。每节状态通过 localStorage 按浏览器保存。"
+        "title": "自选面板",
+        "desc": "每个侧栏分区和星系面板都可以折叠、重新排序或完全关闭。你的选择会保存到你的账户，并跟随你到另一台电脑。"
       },
       "colorVision": {
         "title": "色盲模式",
@@ -1169,7 +1540,91 @@
       },
       "jumpPlanner": {
         "title": "跳跃规划器",
-        "desc": "在任意两个低安/零安星系之间规划多段旗舰跳跃路线。选择舰船类别和你的技能，选用最少跳数或最少燃料，查看以每段光年数标注的路线图和同位素估算。保存并重新加载你的路线。"
+        "desc": "在任意两个低安/零安星系之间规划多段旗舰跳跃路线。选择舰船类别和你的技能，选用最少跳数或最少燃料，查看标注每段光年数、同位素估算、跳跃疲劳和再激活计时的路线。可避开星系、添加航路点、使用星域星门，并保存你的路线。"
+      },
+      "addConnect": {
+        "title": "一步添加并连接",
+        "desc": "右键点击星系即可一次性添加一个相连的星系，或选择「连接到星系」再点击另一端。添加星系时会优先提供你所在的星系，而「未知」占位符则标记尚未识别的洞。"
+      },
+      "mapGlance": {
+        "title": "地图一目了然",
+        "desc": "连接线本身就显示其状态：小洞为虚线，失稳和危急的洞带有彩色线芯，舰船尺寸显示在类型旁边。每个星系都会显示已扫描的程度，固定洞在紧凑模式下也会显示，悬停在 K空间星系上会显示它距你多少次星门跳跃。"
+      },
+      "regionBorders": {
+        "title": "星域边界",
+        "desc": "拥有通往其他星域星门的星系会带有一个注明该星域的小标签，让你无需添加相邻星系就能看出链条从哪里可以进入 Providence 或 Curse。默认关闭；可在「星系选项」中开启。"
+      },
+      "layoutTools": {
+        "title": "布局工具",
+        "desc": "「整理布局」按星系所在真实星域的形状排列它们。「解开」将相连的星系拉拢成整齐的行与列。「重新分类星门」把实际上是星门的虫洞连线转换为星门连接。已锁定的星系会保持在你放置的位置。"
+      },
+      "flagPresets": {
+        "title": "连接标记预设",
+        "desc": "将图标、颜色和名称保存为预设，一键应用到连接上。军团和联盟可以为所有人发布一套标准预设。"
+      },
+      "mapBackup": {
+        "title": "导入与完整备份",
+        "desc": "从 Pathfinder 导入地图（别名、情报标记、质量和寿命终结状态一并带入），或从 Tripwire 导入（实验性，包含信号和星系笔记）。导出包含信号、异常空间、建筑以及每个洞的质量与寿命的完整 JSON 备份，并可将其导入为归你所有的精确副本。"
+      },
+      "jumpConfirm": {
+        "title": "跳跃自动填写洞",
+        "desc": "当你跳跃时，nexum 会判断你穿过的是哪个信号并设置它通往何处，只有在多个信号都可能符合时才会询问。该洞更新后的书签名称会复制到你的剪贴板，可直接在游戏中粘贴。克隆跳跃和太空舱被击毁不会画出虚假的连接。"
+      },
+      "sharing": {
+        "title": "地图共享",
+        "desc": "将地图共享给其他角色、你的军团或联盟，或创建一个无需账户即可打开的只读链接，可设置过期时间并选择访客能看到的内容。共享的地图会显示其所有者，你也可以退出或隐藏不使用的地图。"
+      },
+      "mapHistory": {
+        "title": "地图历史",
+        "desc": "地图布局的每次更改都会连同操作者一起记录：星系、连接、信号、链条、设置、共享和合并。保留 30 天，地图所有者和管理员可在地图侧栏中查看。"
+      },
+      "dscan": {
+        "title": "定向扫描与本地分析器",
+        "desc": "粘贴定向扫描结果，即可按类别和船体分组查看舰船，并提供网格内 / 网格外筛选、带距离的建筑以及扫描中的总质量。粘贴本地频道即可按联盟和军团分组查看飞行员。每次扫描都会生成一个任何人可在 24 小时内打开的链接，附加到星系的扫描会显示在其面板中。无需登录。"
+      },
+      "pvpForecast": {
+        "title": "PvP 活动预测",
+        "desc": "针对任意星系，用 24 根柱状图显示接下来每个小时在一周中这一天通常的繁忙程度，数据来自 zKillboard 最近 90 天，并标出最繁忙的时段和最近 24 小时的实时计数。时间以你自己的时区显示。在虫洞空间同样适用。"
+      },
+      "holeState": {
+        "title": "扫描时记录质量与寿命",
+        "desc": "在任何人跳过之前，就能直接从信号列表记录洞的质量（完整、低于 50%、低于 10%）和寿命（直至已过期）。在任意一端设置，另一端和地图上的连线都会同步一致。"
+      },
+      "siteDetails": {
+        "title": "站点详情一目了然",
+        "desc": "遗迹和数据站点行会显示该站点是否会刷出战斗，事件数据站点会显示可安全跃迁的勾选标记，幽灵站点作为单独类型并从扫描中读取其等级，Drifter 洞会自动填写其目的地。"
+      },
+      "chainExits": {
+        "title": "链条出口",
+        "desc": "工具栏中的列表，列出你链条上每个有开放虫洞的 K空间星系，并显示到每个出口的路线，以及经由你将离开的出口前往你收藏星系的路线。出现新出口时，可在应用内或 Discord 中收到警报：仅高安、低安及以上，或任意 K空间。"
+      },
+      "closestSystems": {
+        "title": "最近的星系",
+        "desc": "一个侧面板，显示贸易中心和你自己列表中的星系有多远，计算星门、你的虫洞链条、Thera 和 Turnur。它可以使用你能看到的所有地图或仅当前打开的地图，每一跳虫洞都会注明来自哪张地图。"
+      },
+      "clones": {
+        "title": "克隆面板",
+        "desc": "你的医疗克隆和跳跃克隆，以及各自所在的星系、植入体，并附有设置目的地和航路点按钮。需要克隆权限范围。"
+      },
+      "pilotsOnline": {
+        "title": "在线飞行员",
+        "desc": "在军团和联盟部署中，可以查看你组织中谁在最近几分钟内活跃、他们驾驶的舰船以及所在位置。任何人都可以隐藏自己的在线状态。"
+      },
+      "announcer": {
+        "title": "语音播报",
+        "desc": "飞行时的语音警报，由在你自己设备上运行的语音播报：低安和零安进入范围、入侵、附近的最近击杀、角色连接，以及他人添加的新链条。实验性功能，仅支持英语。 默认关闭，需手动开启。"
+      },
+      "desktopAlerts": {
+        "title": "桌面与声音警报",
+        "desc": "针对链条上的击杀、进入寿命终结的洞、新的 K空间出口、关注列表匹配和附近威胁的桌面通知和声音，每项可单独开启，并共用一个音量控制。只有新内容才会提醒，同一项绝不会提醒两次。"
+      },
+      "multiDestination": {
+        "title": "为所有角色设置目的地",
+        "desc": "一次性为账户中所有在线角色设置目的地或添加航路点。每个角色从各自所在位置规划自己的路线，你可以看到每个角色的执行结果。"
+      },
+      "panelLayout": {
+        "title": "面板布局",
+        "desc": "将面板放在地图下方或旁边，最多拆分为三个可调整大小的列，并选择舒适、紧凑或密集间距。隐藏不使用的面板，将其弹出为独立窗口，你的布局会跟随你的账户到任何设备。"
       }
     },
     "corpFeatures": {
@@ -1187,7 +1642,7 @@
       },
       "adminDash": {
         "title": "管理仪表盘",
-        "desc": "一个专用的 /admin 页面，有四个标签页：用户、地图、报告和审计日志。管理员从工具栏的管理按钮进入。"
+        "desc": "一个专用的 /admin 页面，包含用户、访问、地图、报告、审计日志、Discord、标记预设和默认布局等标签页。管理员从工具栏的管理按钮进入。"
       },
       "userMgmt": {
         "title": "用户管理",
@@ -1224,6 +1679,22 @@
       "accessControl": {
         "title": "用户访问控制",
         "desc": "决定谁可以在 .env 核心之外登录：在管理区管理的数据库白名单（由 CORP_ID/ALLIANCE_ID 预填），可选按声望（+5/+10）自动接纳友好军团/联盟，以及按等级分组的声望查看器。会话实时重新校验——撤销访问或飞行员离开已接纳的军团都会将其登出。"
+      },
+      "invites": {
+        "title": "附带角色的邀请",
+        "desc": "在飞行员首次登录之前就将其加入允许列表，并选择他们加入时的角色。「邮件邀请」按钮会在你自己的客户端中打开一封已写好的 EVE 邮件。DEFAULT_USER_ROLE 设置其他所有人的初始角色。"
+      },
+      "orgDefaults": {
+        "title": "组织默认设置",
+        "desc": "将你自己的面板排列保存为新成员继承的初始布局，并为所有人发布一套标准的连接标记预设。"
+      },
+      "orgBranding": {
+        "title": "你的标志",
+        "desc": "为军团或联盟运行的实例会在首页的登录按钮上方以及工具栏中 nexum 标志旁显示其标志。"
+      },
+      "prebuiltImages": {
+        "title": "预构建镜像",
+        "desc": "每个版本都会以可直接运行的镜像发布到 GitHub Container Registry，因此更新只需执行 docker compose pull。备份和恢复脚本可处理同一主机上的多个实例。"
       }
     },
     "forCorpsBody": "将 Nexum 作为共享部署为你的军团或联盟运行。成员在一个工具中获得对军团可见的链地图和私密的个人地图，配有基于角色的权限、管理工具和按角色的活动报告。",
@@ -1252,6 +1723,10 @@
         "q": "我的数据安全吗？",
         "a": "Nexum 从不会看到你的 EVE 密码 — 认证完全由 CCP 的 EVE SSO 处理。唯一存储的是你的角色身份和你构建的地图。你的地图数据存放在私有数据库中，不会与任何人共享。话虽如此，别用 Nexum 来记你联盟绝密的入侵路线 — 互联网上没有任何工具能替代良好的行动安全。"
       },
+      "clipboard": {
+        "q": "桌面应用会读取我的剪贴板吗？",
+        "a": "只有在你于桌面应用中开启“从剪贴板粘贴扫描结果”时才会。该选项默认关闭，而网站只能看到你自己粘贴进去的内容。即使开启，也只使用在 EVE 中复制的内容：应用会确认当时位于前台的窗口是 EVE，因此你在浏览器、聊天软件或加密货币钱包中复制的内容绝不会被使用（在 Windows 上甚至不会被读取）。对于在 EVE 中复制的内容，它只取探针扫描结果和定向扫描，其他内容会被立即丢弃，绝不保存或发送。应用绝不会修改你的剪贴板。Nexum 唯一会放入剪贴板的，是你跳跃后虫洞的新书签名称，方便在游戏中粘贴。所以，如果你粘贴的钱包地址变了，那是你电脑上的恶意软件，而不是 Nexum：请检查你的电脑。"
+      },
       "reportBugs": {
         "q": "我可以报告 bug、提交反馈和请求功能吗？",
         "a": "当然可以。该项目在 <gh>GitHub</gh> 上开源 — 为 bug 或功能请求开一个 issue，或者如果你够大胆就提交一个 pull request。如果 GitHub 不是你的菜，向与此账号关联的角色发送游戏内邮件反馈同样有效。"
@@ -1273,7 +1748,58 @@
         "a": "我宁愿你别这么做，真的。我做这个不是为了 ISK，所以留着它，花在能让你炸飞或炸飞别人的东西上吧！"
       }
     },
-    "footer": "EVE Online 和 EVE 标志是 CCP hf. 的注册商标。保留全球所有权利。Nexum 是第三方工具，与 CCP hf. 无关，也未获其认可。· <license>许可证与 EVE 知识产权声明</license>"
+    "footer": "EVE Online 和 EVE 标志是 CCP hf. 的注册商标。保留全球所有权利。Nexum 是第三方工具，与 CCP hf. 无关，也未获其认可。· <license>许可证与 EVE 知识产权声明</license>",
+    "desktopBody": "Nexum 也有适用于 Windows 和 Linux 的桌面应用。它就是同一个 Nexum，保留你的登录、地图和设置，并加入浏览器做不到的功能：应用可以读取你电脑上 EVE 自己的日志文件，并置于游戏之上。本节中的所有功能都需要桌面应用；以上所有功能两者皆可使用。",
+    "desktopFeatures": {
+      "logJumps": {
+        "title": "即时跳跃跟踪",
+        "desc": "读取 EVE 本地频道日志，在你跳跃的瞬间更新你在地图上的位置，比 ESI 早几秒。每次移动仍由 ESI 确认。你其他已登录的角色也会同样移动。"
+      },
+      "intelMap": {
+        "title": "地图上的情报",
+        "desc": "关注你的情报频道。当报告提到你地图上的星系时，该星系会红色闪烁并发出声音。强度和时长可自行选择。"
+      },
+      "intelFeed": {
+        "title": "情报动态",
+        "desc": "所有情报频道汇总在侧边栏的一个动态中，并显示每个被报告星系距你几跳。可开关频道，点击星系在地图上找到它，或右键设为目的地或路径点。"
+      },
+      "threatReported": {
+        "title": "已报告威胁",
+        "desc": "接近警报范围内的情报会触发警报，可朗读出来，并在你游戏时让 Nexum 在任务栏闪烁。发送 \"clr\" 即可解除。"
+      },
+      "scanPaste": {
+        "title": "粘贴扫描",
+        "desc": "在 EVE 中复制探针扫描结果，会自动填入所选星系；复制定向扫描，会在分析器中打开。无需切换窗口。默认关闭，需手动开启。它只接收在 EVE 客户端中复制的内容：在其他应用（浏览器、聊天、密码管理器、钱包）中复制的内容一律忽略，不是扫描结果的内容直接丢弃，既不保存也不发送，应用也从不修改你的剪贴板。"
+      },
+      "onTop": {
+        "title": "窗口置顶",
+        "desc": "让 Nexum 保持在 EVE 客户端之上，并可随时用 Alt+Shift+N 显示或隐藏。"
+      },
+      "native": {
+        "title": "系统通知与托盘",
+        "desc": "Nexum 的警报以系统通知的形式送达，并可在系统托盘中持续运行。"
+      },
+      "menuBar": {
+        "title": "菜单栏",
+        "desc": "设置、缩放、全屏以及所有桌面选项，都在正式的菜单栏中。"
+      },
+      "anyServer": {
+        "title": "你的服务器或我们的",
+        "desc": "默认使用 eve-nexum.com。自建了 Nexum？在设置中指向它即可。"
+      }
+    },
+    "desktopSoon": "即将推出",
+    "desktopSoonBody": "适用于 Windows 和 Linux 的 Nexum 桌面应用：通过 EVE 日志即时跟踪跳跃、在地图上显示情报频道、威胁警报等。",
+    "desktopSoonLink": "查看新功能",
+    "desktopOut": "现已推出",
+    "desktopDownloadLink": "下载",
+    "desktopMacNote": "macOS：应用尚未签名，安装后请在终端运行一次：",
+    "desktopAllDownloads": "全部下载（.deb、.rpm）和更新说明",
+    "desktopWinNote": "Windows：按钮会在 Microsoft Store 中打开 Nexum，安装时不会出现警告，并会自动保持更新。",
+    "desktopHeroTitle": "Nexum 现已推出桌面应用",
+    "desktopHeroBody": "探索的一大飞跃：通过 EVE 自己的日志即时记录你的跳跃，情报频道显示在地图上，带声音和语音的威胁警报，游戏上方的悬浮窗，复制扫描结果即自动粘贴。免费，支持 Windows 和 Linux。",
+    "desktopHeroMore": "查看它的全部功能",
+    "desktopWinInstaller": "或下载安装程序（未签名：Windows 可能提示已保护你的电脑；请选择“更多信息”，然后选择“仍要运行”）。"
   },
   "language": {
     "label": "语言"
@@ -1290,9 +1816,39 @@
     "lessThan24h": "< 24h",
     "lessThan4h": "< 4h",
     "lessThan1h": "< 1h",
-    "broken": "连接已断开——虫洞信号已被删除（虫洞坍塌）"
+    "broken": "连接已断开——虫洞信号已被删除（虫洞坍塌）",
+    "showInfo": "显示此连接的信息",
+    "hideInfo": "点击折叠"
+  },
+  "mapKey": {
+    "title": "地图图例",
+    "close": "关闭地图图例",
+    "lifetime": "寿命",
+    "fresh": "剩余超过一天，或寿命未知的虫洞。",
+    "lessThan24h": "剩余不足一天。",
+    "lessThan4h": "剩余不足 4 小时，倒计时中。",
+    "lessThan1h": "剩余不足 1 小时，倒计时中。",
+    "expired": "按 nexum 的计时已到期。计时从虫洞被标记时开始，并假定该类型的完整寿命，因此发现较晚的虫洞可能比显示的更早消失。",
+    "expiredKept": "在此地图上，它会保留到有人删除其信号（自动移除过期虫洞已关闭）。",
+    "expiredCutNow": "在此地图上，它会立即被切断，其信号也会被删除。",
+    "expiredCutAfter": "在此地图上，它会在 {{time}} 后被切断，其信号也会被删除（坍缩宽限期）。",
+    "broken": "已切断：其信号已被删除，或虫洞时间已到。保留在图上以便追溯链路，但不参与路线计算。若再次有信号对应或有人跳过它，会自动恢复。“移除孤立星系”会清理只剩此类连接的星系。",
+    "massSize": "类型、尺寸与质量",
+    "type": "虫洞类型及可通过的最大舰船。S 和 M 会高亮，因为它们限制了你能带的船。",
+    "frigate": "短虚线：仅限护卫舰的虫洞。",
+    "massStable": "质量报告为一半以上。",
+    "massHalf": "剩余质量不足一半（橙色内芯）。",
+    "massCritical": "剩余质量不足 10%（红色内芯）。",
+    "other": "其他连接",
+    "gate": "星门。",
+    "jumpgate": "Ansiblex 跳桥。",
+    "cyno": "诱导跳跃路线及其距离。圆点表示按你的 Jump Drive Calibration 能到达的舰船类别。",
+    "watch": "发光：匹配你的关注列表。",
+    "flag": "由你的军团或联盟标记。悬停查看备注。",
+    "highlight": "你悬停或选中的星系的连接。"
   },
   "mapNode": {
+    "kept": "保留：清理操作不会移除此星系",
     "a0Sun": "A0 恒星",
     "altLastKnown": "（最后已知）",
     "characterFallback": "角色 {{id}}",
@@ -1308,8 +1864,14 @@
     "jumpsFrom_other": "距 {{origin}} {{count}} 跳",
     "jumps_one": "{{count}} 跳",
     "jumps_other": "{{count}} 跳",
-    "killsTooltip": "本小时 {{ships}} 舰船 · {{pods}} 太空舱击杀",
-    "killsTooltipHint": "CCP 每小时统计 · 击杀报告可能尚未出现在 zKillboard",
+    "killsTooltip": "本小时击毁 {{ships}} · {{pods}}",
+    "killShips_one": "{{count}} 艘舰船",
+    "killShips_other": "{{count}} 艘舰船",
+    "killPods_one": "{{count}} 个太空舱",
+    "killPods_other": "{{count}} 个太空舱",
+    "kills24h_one": "过去 24 小时 {{count}} 次玩家击杀",
+    "kills24h_other": "过去 24 小时 {{count}} 次玩家击杀",
+    "killsTooltipHint": "来自实时击杀数据和 CCP 的每小时统计",
     "recentKill": "{{ago}} 分钟前击杀 ({{value}} ISK)",
     "scanned": "已扫描 {{total}} 个信号中的 {{scanned}} 个",
     "scoutConnectionsMulti": "{{names}} 连接",
@@ -1399,7 +1961,13 @@
       "evNewChain": "他人新增的虫洞链",
       "threshold": "“范围内”使用接近警报的阈值。",
       "experimental": "实验性功能",
-      "delayNote": "语音可能会延迟最多 5 秒。首次运行会更久。"
+      "delayNote": "语音可能会延迟最多 5 秒。首次运行会更久。",
+      "downloadSize": "首次使用会下载语音，约 {{mb}} MB（仅一次）。",
+      "evIntel": "新情报",
+      "desktopAlwaysOn": "在桌面应用中始终开启；情报也会用此声音朗读。可在此静音。",
+      "voiceOn": "语音",
+      "voiceVolume": "语音音量 — {{pct}}%",
+      "evWatchedAnyRange": "情报中的关注飞行员（任意距离）"
     },
     "bookmarkHelp": "在虫洞信号行点击复制图标，即可复制可直接粘贴的书签名称，然后粘贴到游戏内书签中。使用以下变量构建名称：",
     "browserNotifications": "浏览器通知",
@@ -1425,6 +1993,8 @@
     "compact": "紧凑",
     "connectionStyle": "连接样式",
     "connectionThickness": "连接粗细",
+    "linkSigIds": "连接上显示信号 ID",
+    "confirmKeyDelete": "按 Delete/Backspace 删除前确认",
     "copyFailed": "复制失败 — 请手动选择并复制",
     "copyLink": "复制链接",
     "corpSkipKspace": "不跟踪 K 空间（军团/联盟）",
@@ -1463,7 +2033,8 @@
       "shipKills": "船只击杀",
       "podKills": "逃生舱击杀",
       "npcKills": "NPC击杀",
-      "jumps": "跳跃"
+      "jumps": "跳跃",
+      "pilot": "关注的飞行员"
     },
     "hidePresence": "隐藏我的位置",
     "hidePresenceHint": "查看此星图的其他人将看不到你在哪里。你自己的所在位置标记不受影响，此设置与跳跃追踪无关。",
@@ -1525,13 +2096,20 @@
     "notifProximity": "邻近威胁",
     "notifWatchlist": "监视列表匹配",
     "notifExits": "k-space 出口",
+    "notifKills": "地图上的击杀",
+    "notifEol": "寿命将尽的虫洞",
     "notifExitsMinSec": "提醒的出口安全等级",
     "notifExitsOff": "关闭 — 从不提醒",
     "notifExitsHiSec": "仅高安",
     "notifExitsLowSec": "低安及以上",
     "notifExitsAny": "任意 k-space",
     "notifExitsHint": "当链上出现不低于该安全等级的出口时提醒一次。默认关闭。",
-    "notifVolume": "提醒与语音播报音量 — {{pct}}%",
+    "notifKillsWhich": "哪些击杀",
+    "notifKillsSpecial": "仅特殊击杀",
+    "notifKillsBillion": "10 亿+ ISK",
+    "notifKillsAll": "地图上标记的所有击杀",
+    "notifKillsHint": "特殊指旗舰被击毁、价值 10 亿+ ISK，或击杀报告中有拦截舰、重拦或立体炸弹。当其他人将此地图上的虫洞标记为少于 4 小时或少于 1 小时时，会发出寿命将尽提醒。",
+    "notifVolume": "提示音音量 — {{pct}}%",
     "openOptions": "地图选项",
     "optimizeConnections": "⟳ 优化连接",
     "panelBelow": "地图下方",
@@ -1552,6 +2130,12 @@
       "west": "左侧（西）",
       "north": "上方（北）"
     },
+    "placementPattern": "放置样式",
+    "placementPatternOptions": {
+      "clockwise": "顺时针",
+      "flower": "花形（实验性）"
+    },
+    "placementPatternFlowerHint": "实验性：新星系放在下一列，先与来源同一水平，然后在上方，再在下方，依次向外交替。方向跟随上方的放置方向。",
     "position": "位置",
     "poweredBy": "制作:",
     "proximityHint": "当入侵、叛乱或敌对主权星系在你当前位置的可达范围内时发出提示。",
@@ -1569,16 +2153,28 @@
     "revoke": "撤销",
     "revokeShareFailed": "撤销共享链接失败",
     "routeHint": "最短：不考虑安全等级、跳数最少。安全：优先高安，仅在没有高安路径时才绕行低安/零安。",
+    "routeSaferHint": "规避危险：跳数最少，但会绕开过去一小时内有玩家击杀的星系。严格程度决定绕路的远近。",
     "routeIncludeAnsiblex": "包含 Ansiblex 跳跃门",
+    "routeAvoidEol": "避开寿命将尽的虫洞",
     "routeIncludeThera": "包含 Thera 连接",
     "routeIncludeTurnur": "包含 Turnur 连接",
     "routeIncludeWormholes": "包含虫洞链",
     "routePreference": "路线偏好",
     "routeSecure": "安全",
+    "routeSafer": "规避危险",
     "routeShortcutNote": "使用虫洞、Thera、Turnur 或跳跃门的路线无法设为游戏内目的地或途经点——右键点击路线中的已知空间星系以前往该处。",
+    "routeAvoid": "避开星系",
+    "routeAvoidAdd": "添加要避开的星系",
+    "routeAvoidRemove": "移除 {{name}}",
+    "routeAvoidHint": "nexum 中的路线（最近星系、路线规划、跳跃数）绝不会经过这些星系。EVE 的自动导航在游戏内使用其自己的避开列表。",
+    "waypointSendTo": "目的地发送给",
+    "waypointSendToMe": "当前角色",
+    "waypointSendToAllOnline": "所有在线角色",
+    "waypointSendToHint": "适用于所有“设为目的地”和“添加路径点”。每个角色从自己所在位置规划路线；未登录的角色会被跳过。",
     "routeShortest": "最短",
     "sections": {
       "mapOptions": "地图选项",
+      "appearance": "外观",
       "wormholeBookmarks": "书签",
       "bookmarks": "书签",
       "mapControls": "地图控制",
@@ -1597,6 +2193,7 @@
       "mergeMaps": "合并地图",
       "liveSharing": "实时地图广播",
       "shareMap": "共享地图",
+      "auditLog": "变更日志",
       "shortcuts": "快捷键",
       "notifications": "通知",
       "announcer": "语音播报",
@@ -1625,11 +2222,19 @@
     "showRegionBorders": "显示星域边界",
     "showRegionBordersTooltip": "标记星门通往其他星域的星系，并显示该星域名称。相邻星系不会被添加到地图上。",
     "sigBookmark": "虫洞书签",
+    "k162Bookmark": "出口书签（仅 K162）",
+    "k162BookmarkPlaceholder": "留空：使用虫洞书签格式",
+    "k162BookmarkHelp": "仅对 K162 生效，在复制书签名称时（点击复制图标或跳跃后）代替上面的虫洞格式。可使用相同的变量。留空时，K162 使用虫洞书签格式。如果地图设置了自己的虫洞格式，则所有虫洞（包括 K162）都使用该格式。",
     "siteBookmark": "站点书签（relic / data / gas）",
     "siteBookmarkHelp": "在 relic、data 或 gas 信号行上，点击复制图标即可获得可粘贴的书签名称。使用以下标记来构建：",
+    "copyBookmarkOnJump": "跳跃后复制书签名称",
+    "copyBookmarkOnJumpHelp": "当一次跳跃填入虫洞的去向时，其书签名称（使用上方的格式）会复制到剪贴板。如果当时你在游戏中，则会在你点回 nexum 时立即复制。",
     "skipKspace": "不跟踪 K 空间",
     "skipKspaceHint": "开启后，仅记录你从 J 空间进入的第一个 K 空间星系，以及跳回 J 空间前的最后一个星系——中间经过的所有星系都会被跳过。仅限 HS/LS/NS；Pochven 始终会被跟踪。",
     "snapToGrid": "对齐网格",
+    "gridStyle": "网格样式",
+    "gridStyleLines": "线条",
+    "gridStyleDots": "圆点",
     "spreadNodes": "⊞ 分散节点",
     "spreadNodesTooltip": "调整星系节点以避免重叠",
     "staleHint": "将在选定间隔内未更新的星系视觉上淡化，以便一眼看出旧链残留。",
@@ -1658,7 +2263,97 @@
     "wandererImported": "已从 Wanderer 导入：{{systems}} 个星系，{{connections}} 条连接（跳过 {{skipped}} 个）。",
     "working": "处理中…",
     "panelColumns": "面板列数",
-    "panelColumnsTooltip": "将面板中的各个窗格拆分为并排的栏，使笔记或击杀板显示在信号旁边而非下方。"
+    "panelColumnsTooltip": "将面板中的各个窗格拆分为并排的栏，使笔记或击杀板显示在信号旁边而非下方。",
+    "homeColor": "母星系颜色",
+    "hereColor": "“你在这里”颜色",
+    "herePulse": "“你在这里”脉动",
+    "herePulseOptions": {
+      "off": "关闭（静态光环）",
+      "subtle": "轻微",
+      "normal": "正常",
+      "strong": "强烈"
+    },
+    "resetColor": "重置",
+    "connInfo": "连接信息",
+    "connInfoFull": "始终显示",
+    "connInfoFolded": "折叠",
+    "importSystemsTitle": "从 CSV 或制表符分隔的行向此地图添加星系",
+    "importSystems": "↑ 从 CSV 导入星系",
+    "mapBgColor": "地图背景颜色",
+    "gridColor": "网格颜色",
+    "showGrid": "网格",
+    "bgImage": "背景图片",
+    "bgImageChoose": "选择…",
+    "bgImageChange": "更换…",
+    "bgImageRemove": "移除",
+    "bgImageHint": "地图后面显示你自己的图片。图片只保存在本设备上，从不上传，所以在桌面应用或其他浏览器中需要重新设置。调暗图片，让星系保持清晰易读。",
+    "bgImageFit": "图片适配",
+    "bgImageDim": "调暗图片：{{pct}}%",
+    "bgImageTooBig": "图片太大（最大 20 MB）。",
+    "bgImageFailed": "无法使用该图片。请尝试 PNG、JPEG 或 WebP。",
+    "bgFitOptions": {
+      "cover": "填充",
+      "contain": "适应",
+      "tile": "平铺"
+    },
+    "orgBg": "军团/联盟背景",
+    "orgBgDefaultNamed": "默认（{{name}}）",
+    "orgBgDefaultNone": "默认（无）",
+    "orgBgNone": "无",
+    "orgBgUnnamed": "图片 {{n}}",
+    "orgBgOverridden": "当前显示的是下方你自己的图片。移除它即可看到这张。",
+    "theme": "主题",
+    "themes": {
+      "nexum": "Nexum（默认）",
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar",
+      "carbon": "Carbon",
+      "photon": "Photon"
+    },
+    "themeEditor": {
+      "create": "新建主题",
+      "edit": "编辑",
+      "delete": "删除",
+      "name": "名称",
+      "untitled": "我的主题",
+      "custom": "你的主题",
+      "hint": "编辑时整个应用会实时预览你的颜色。地图颜色、图标和警报不会改变。",
+      "tooLight": "请选择更深的背景：nexum 的文字是浅色的，否则难以阅读。",
+      "save": "保存",
+      "cancel": "取消",
+      "limit": "最多 {{max}} 个自定义主题。删除一个才能新建。",
+      "seeds": {
+        "primary": "窗口和边框",
+        "highlight": "高亮",
+        "bg": "背景",
+        "accent": "强调"
+      }
+    },
+    "themeIntensity": "主题强度：{{pct}}%",
+    "homeShape": "主星系轮廓",
+    "homeShapes": {
+      "octagon": "八边形",
+      "rounded": "圆角",
+      "shield": "盾牌",
+      "fortress": "堡垒",
+      "hexagon": "六边形",
+      "spiked": "尖刺"
+    },
+    "notifIntel": "情报报告",
+    "notifIntelSound": "情报提示音",
+    "notifIntelPreview": "试听",
+    "intelSounds": {
+      "twoTone": "双音",
+      "chime": "风铃",
+      "ping": "声呐",
+      "bell": "钟声",
+      "blip": "哔哔",
+      "alarm": "警报",
+      "low": "低音"
+    },
+    "notifSounds": "提示音"
   },
   "mass": {
     "billionKg": "{{value}} 十亿 kg",
@@ -1722,7 +2417,8 @@
     "killboard": "zKillboard",
     "activity": "活动",
     "undock": "分离为浮动窗口",
-    "redock": "重新停靠"
+    "redock": "重新停靠",
+    "pvp": "PvP 活动"
   },
   "panes": {
     "noEveSystem": "未关联 EVE 星系",
@@ -1754,12 +2450,33 @@
     "riskFrig": "护卫舰洞",
     "jspaceNoWaypoint": "虫洞星系无法设为自动驾驶目的地。",
     "viaAnsiblex": "Ansiblex 跳跃门",
-    "viaMap": "来自 {{map}}"
+    "viaMap": "来自 {{map}}",
+    "fromPinned": "从 {{system}} 起的跳跃数（在地图上选定）",
+    "clearPinned": "使用我的位置",
+    "originSkipped": "无法从 {{name}} 规划路线，因此跳跃数从你自己的位置计算。",
+    "copyRoute": "以文本复制路线",
+    "copied": "路线已复制",
+    "copyFailed": "无法复制路线",
+    "copyWormhole": "虫洞",
+    "copyAnsiblex": "Ansiblex",
+    "copyEol": "EOL",
+    "copyCrit": "临界",
+    "copyFrig": "护卫舰"
   },
   "routeToast": {
     "destinationSet": "目的地已设为 {{system}}",
     "waypointAdded": "{{system}} 已成功添加到航点。",
-    "failed": "设置航路点失败 — 你的角色在线吗？"
+    "failed": "设置航路点失败 — 你的角色在线吗？",
+    "destinationSetFor_other": "已为 {{count}} 个角色将目的地设为 {{system}}",
+    "waypointAddedFor_other": "已为 {{count}} 个角色将 {{system}} 加入路径点",
+    "notSentTo": "未发送给：{{list}}",
+    "noneSent": "未能为任何角色设置：{{list}}",
+    "reason": {
+      "offline": "未登录",
+      "no_scope": "未允许航路点",
+      "token_expired": "请重新登录",
+      "esi_error": "EVE 没有响应"
+    }
   },
   "scout": {
     "noConnections": "没有 {{system}} 连接。",
@@ -1767,6 +2484,7 @@
     "sortLabel": "排序",
     "sortAge": "虫洞剩余寿命",
     "sortShortest": "最短路线",
+    "sortSafer": "规避危险",
     "sortSecure": "安全路线",
     "inSig": "入口签名",
     "outSig": "出口签名",
@@ -1787,6 +2505,7 @@
   "session": {
     "idleLogout": "因长时间未操作已退出登录。",
     "ended": "您的会话已结束，请重新登录。",
+    "reconnecting": "暂时无法连接 nexum，正在重试。你的登录状态不受影响。",
     "lockedTitle": "已暂停",
     "lockedHint": "您处于空闲状态，地图已暂停。您的登录仍然有效。",
     "resumeAs": "以 {{name}} 继续",
@@ -1823,7 +2542,12 @@
     "panelsHint": "选择侧边栏中显示的板块。隐藏的板块会保留位置，重新开启时回到原处。",
     "panelsAllHidden": "所有板块都已隐藏 — 侧边栏将是空的。",
     "emptyTitle": "当前没有显示任何板块。在此选择要显示的板块。",
-    "routePlanner": "路线规划器"
+    "routePlanner": "路线规划器",
+    "intel": "情报",
+    "popOut": "在独立窗口中打开",
+    "poppedOut": "已在独立窗口中打开。",
+    "bringBack": "放回此处",
+    "useful": "实用星系"
   },
   "sigType": {
     "combat": "战斗",
@@ -1854,6 +2578,9 @@
     "removeDelayInstant": "立即",
     "filterLabel": "按类型筛选",
     "filterClear": "清除",
+    "drifterHole": "流浪者",
+    "drifterHoles": "流浪者",
+    "drifterChipHint": "流浪者虫洞（扫描器中的 \"Unidentified Wormhole\"）",
     "noMatchFilter": "没有信号符合筛选条件",
     "setTypeAria": "为选定信号设置类型",
     "setType": "设置类型（{{count}}）…",
@@ -1865,18 +2592,28 @@
     "copyBookmark": "复制书签名称",
     "bookmarkCopied": "已复制：{{name}}",
     "bookmarkCopyFailed": "复制到剪贴板失败",
+    "chainReserve": "为这个虫洞分配下一个链编号并复制其书签",
+    "chainNumbered": "链编号 {{label}}：点击复制书签",
+    "chainReservedClear": "链编号 {{label}}（已预留）：点击复制书签，右键归还编号",
+    "chainNumberAll": "全部编号",
+    "chainNumberAllHint": "为每个没有编号的虫洞预留链编号：先常驻洞，再按信号 ID",
+    "chainNumberedAll": "已预留的链编号：{{count}}",
+    "chainCleared": "已归还编号 {{label}}",
+    "chainReserveFailed": "无法预留链编号",
+    "chainClearFailed": "无法清除链编号",
     "colType": "分组",
     "colWh": "类型",
     "colLeadsTo": "通往",
     "colWhState": "状态",
-    "colWhStateHint": "虫洞的质量与剩余寿命。二者在太空中看洞即可得知，因此跳跃前就能记录。",
-    "whStateMass": "质量：点击切换 充足 / 低于 50% / 低于 10%",
-    "whStateLife": "寿命：点击切换 未知 / 不足 1 天 / 不足 4 小时 / 不足 1 小时 / 已过期",
+    "colWhStateHint": "虫洞的大小、质量和剩余寿命。三者都能在太空中直接从虫洞上看到，因此可以在跳跃前填写。",
+    "whStateMass": "质量",
+    "whStateLife": "寿命",
     "colName": "名称",
     "colNotes": "笔记",
     "colAge": "存在时长",
     "colUpdated": "更新时间",
     "columns": "列",
+    "groupIcons": "分组显示为图标",
     "namePlaceholder": "站点名称",
     "colSafe": "安全",
     "safeYes": "安全 — 无战斗",
@@ -1885,7 +2622,10 @@
     "countFiltered": "{{total}} 中的 {{shown}}",
     "countTotal": "信号总数：{{count}}",
     "countHint": "该星系的信号",
-    "countFilteredHint": "已显示的信号数 / 星系总数"
+    "countFilteredHint": "已显示的信号数 / 星系总数",
+    "whStateSize": "大小",
+    "whSizeFromType": "按类型推断",
+    "whSizeUnknown": "未记录"
   },
   "stats": {
     "title": "用户统计",
@@ -1970,11 +2710,16 @@
     "alliance": "联盟",
     "corp": "军团",
     "faction": "势力",
+    "sovAdm": "ADM",
+    "sovAdmTip": "Activity Defense Multiplier（1–6）：数值越高，攻击方夺取主权枢纽所需的时间越长。",
+    "sovVulnerability": "易损时间",
+    "sovVulnerableNow": "现在，直到 EVE {{end}}",
+    "sovVulnerableNext": "EVE {{start}}–{{end}}（{{in}} 后）",
     "personal": "个人",
     "refreshStandings": "立即从 ESI 刷新声望（绕过 6 小时 TTL）",
     "standingsRefreshed": "声望已刷新 — {{personal}} 个人 · {{corp}} 军团 · {{alliance}} 联盟联系人",
-    "noContactsRefreshed": "无法刷新任何联系人。令牌可能缺少 read_contacts 权限 — 请登出后重新登录。",
-    "standingsNotLoaded": "声望尚未加载。如果一直如此，请登出后重新登录以授予 read_contacts 权限。",
+    "noContactsRefreshed": "无法刷新任何联系人。",
+    "standingsNotLoaded": "声望尚未加载。",
     "standingNotInBucket": "{{label}}：你不属于任何一类",
     "standingNotSet": "{{label}}：未设置声望",
     "standingValue": "{{label}}：{{value}}",
@@ -2011,6 +2756,9 @@
     "discord": "Discord",
     "esiOffline": "ESI：离线",
     "esiOnline": "ESI：在线",
+    "latency": "{{ms}} 毫秒",
+    "nexumOffline": "Nexum：无法连接",
+    "nexumOnline": "Nexum：在线",
     "getMoreMaps": "+ 获取更多地图",
     "help": "帮助与使用指南",
     "lastKnownSystem": "最后已知星系",
@@ -2040,7 +2788,16 @@
       "insurgency": "叛乱",
       "hostileSov": "敌对主权",
       "threat": "威胁",
-      "closest": "最近的{{label}}星系"
+      "closest": "最近的{{label}}星系",
+      "intel": "已报告威胁",
+      "intelHere": "你所在星系有报告：{{system}}",
+      "intelNear_one": "{{system}}：距你 {{count}} 跳",
+      "intelNear_other": "{{system}}：距你 {{count}} 跳",
+      "intelSpeakReported": "{{system}}，有情报",
+      "intelSpeakHere": "{{system}}，就在你所在星系",
+      "intelSpeak_one": "{{system}}，{{count}} 跳",
+      "intelSpeak_other": "{{system}}，{{count}} 跳",
+      "watchedSpeak": "关注的飞行员，{{pilots}}"
     },
     "resetLayout": "重置工具栏布局",
     "role": "权限：{{role}}",
@@ -2129,7 +2886,13 @@
   },
   "waypoint": {
     "setDestination": "设为目的地",
-    "addWaypoint": "添加航路点"
+    "addWaypoint": "添加航路点",
+    "sendTo": "发送给角色…",
+    "sendToTitle": "将 {{system}} 发送给…",
+    "sendToHint": "每个角色从自己所在位置规划路线。只有已登录的角色能收到。",
+    "you": "你",
+    "offline": "离线",
+    "noneOnline": "你的角色都没有登录。"
   },
   "whChart": {
     "open": "⊟ 虫洞参考",
@@ -2170,7 +2933,23 @@
   },
   "exits": {
     "notifTitle": "k-space 出口",
-    "appeared": "{{name}}（{{security}}）已出现在链上"
+    "appeared": "{{name}}（{{security}}）已出现在链上",
+    "appearedMany_other": "链上新增 {{count}} 个 K 空间出口"
+  },
+  "alerts": {
+    "killTitle": "{{system}} 发生击杀",
+    "killBody": "{{victim}} 损失了 {{ship}}（{{value}} ISK）",
+    "someone": "某人",
+    "aShip": "舰船",
+    "special": {
+      "capital": "旗舰",
+      "billion": "10 亿+ ISK",
+      "dictor": "拦截舰/重拦",
+      "smartbomb": "立体炸弹"
+    },
+    "eolTitle": "虫洞寿命将尽",
+    "eolBody4h": "{{a}} ↔ {{b}} 寿命将尽（少于 4 小时）",
+    "eolBody1h": "{{a}} ↔ {{b}} 剩余不到 1 小时"
   },
   "tripwire": {
     "title": "从 Tripwire 导入（实验性）",
@@ -2210,7 +2989,27 @@
     "nameToSave": "保存名称…",
     "save": "保存",
     "loadPlan": "载入此路线",
-    "deletePlan": "删除此路线"
+    "deletePlan": "删除此路线",
+    "setRoute": "设置路线",
+    "setDestinationHint": "将 {{to}} 作为目的地发送到游戏内自动导航，并清除你的路径点。游戏会从你所在位置自行通过星门规划路线，不会使用这条路线中的虫洞或捷径。",
+    "setRouteHint": "先将 {{from}} 设为目的地，再把 {{to}} 作为其后的路径点，让自动导航先带你到起点（如果你已在那里则跳过）。游戏会通过星门规划每一段。",
+    "setRouteJspace": "{{from}} 不在 K 空间，游戏无法将其作为路径点。请使用“设为目的地”。",
+    "highlight": "在地图上高亮",
+    "highlightOff": "取消高亮",
+    "highlightHint": "在当前地图上高亮这条路线的星系和连接，并淡化其余部分。",
+    "highlightNone": "这条路线的星系都不在当前地图上。",
+    "routing": "路线方式",
+    "routingOptions": {
+      "global": "全局设置",
+      "shortest": "最短",
+      "secure": "安全",
+      "safer": "规避危险"
+    },
+    "theraTurnur": "Thera 和 Turnur",
+    "wormholes": "已映射的虫洞",
+    "strictness": "严格程度",
+    "strictnessHint_other": "数值越高越严格：过去一小时内的一次击杀值得绕路 {{count}} 跳去规避。",
+    "routingLocalHint": "仅此规划器按此方式计算。地图其他部分仍使用你的路线设置；Ansiblex 和你的规避列表仍然生效。已映射的虫洞指本地图的链。“规避危险”会绕开过去一小时内有玩家击杀的星系。"
   },
   "flagPresets": {
     "title": "标记预设",
@@ -2226,5 +3025,331 @@
   "orgLogos": {
     "alliance": "联盟徽标",
     "corp": "军团徽标"
+  },
+  "update": {
+    "available": "Nexum 有新版本可用。",
+    "reload": "重新加载"
+  },
+  "scopes": {
+    "titleLogin": "选择 Nexum 可以访问的内容",
+    "titleAdd": "选择 Nexum 对你的新角色可以访问的内容",
+    "titleChange": "Nexum 对 {{name}} 可以访问的内容",
+    "introChoice": "Nexum 通过 EVE 官方登录读取你的角色。位置是必需的，其余由你决定。你关闭的功能仍会显示在 Nexum 中，使用时会告诉你它需要什么。",
+    "introAll": "此服务器会请求全部权限，因此这里无需选择。以下是 Nexum 读取的内容以及每项的用途。重新登录可更新此角色的访问权限。",
+    "loading": "加载中…",
+    "required": "必需",
+    "usedFor": "用于：",
+    "changeLater": "你可以随时通过角色菜单中每个角色旁的钥匙按钮更改。",
+    "continue": "前往 EVE 登录",
+    "loginAgain": "重新登录",
+    "menuItem": "更改 Nexum 可以访问的内容",
+    "updated": "已更新 {{name}} 的访问权限。",
+    "needsSelf": "此操作需要“{{group}}”，但此角色尚未允许。",
+    "needsChar": "此操作需要“{{group}}”，但 {{name}} 尚未允许。",
+    "enable": "启用",
+    "groups": {
+      "location": {
+        "title": "位置",
+        "desc": "你的角色所在的星系，以及你是否已登录 EVE。Nexum 只在你登录时检查。",
+        "affects": "跳跃时绘制你的链路、在地图上显示你和军团成员，以及你小号的位置。"
+      },
+      "ship": {
+        "title": "舰船",
+        "desc": "你正在驾驶的舰船。",
+        "affects": "地图上你名字旁的舰船、质量计算器中的当前舰船、跳跃日志中每次跳跃的质量，以及区分蛋舱死亡和真实跳跃。"
+      },
+      "waypoints": {
+        "title": "航路点",
+        "desc": "允许 Nexum 将路线设置到你的 EVE 自动驾驶中。它只能设置航路点，无法驾驶你的舰船。",
+        "affects": "设为目的地和添加航路点，可用于此角色或一次性用于你所有在线角色。"
+      },
+      "standings": {
+        "title": "个人声望",
+        "desc": "你的个人联系人以及你设置的声望。只有你能看到。",
+        "affects": "在地图、Killboard 和主权视图中将飞行员、军团、星系和建筑标为友方或敌方颜色。"
+      },
+      "orgStandings": {
+        "title": "军团和联盟声望",
+        "desc": "你的军团和联盟设置的声望：与每位成员在游戏中看到的列表相同。只需一名成员登录即可为整个军团保持更新。",
+        "affects": "一眼看出你是否身处友方或敌方空间，以及管理员启用时的基于声望的访问。"
+      },
+      "citadels": {
+        "title": "Upwell 建筑",
+        "desc": "向 EVE 查询玩家建筑位于哪个星系、归哪个军团所有。EVE 只会回答你的角色可以停靠的建筑。",
+        "affects": "你添加的城堡的所有者（以及其声望颜色），以及你的克隆体位于城堡时的位置。"
+      },
+      "fleet": {
+        "title": "舰队",
+        "desc": "你的舰队成员所在位置。仅当你是舰队指挥、联队或中队指挥时有效。",
+        "affects": "在地图上显示舰队成员。"
+      },
+      "clones": {
+        "title": "克隆体",
+        "desc": "你的跳跃克隆体和医疗克隆体所在位置，以及你上次克隆跳跃的时间。",
+        "affects": "克隆体面板。"
+      },
+      "director": {
+        "title": "总监工具",
+        "desc": "仅当你的角色在游戏中是 Station Manager 或 Director 时才有效。你的登录会为整个军团把军团的城堡加载到地图上。",
+        "affects": "跳跃规划器和建筑列表中你军团的城堡。"
+      }
+    }
+  },
+  "intelFeed": {
+    "all": "全部",
+    "settings": "情报设置",
+    "noChannels": "还没有情报频道。请在桌面应用的设置中添加。",
+    "empty": "暂无报告。",
+    "show": "显示 {{channel}}",
+    "hide": "隐藏 {{channel}}",
+    "selectSystem": "在地图上显示 {{system}}"
+  },
+  "announcerOptIn": {
+    "title": "开启语音播报？",
+    "body": "Nexum 可以在你飞行时语音播报警报：危险星域和入侵进入范围、附近的最新击杀、角色上线，以及他人新增的链路。语音在你自己的设备上运行。仅限英语，实验性功能。",
+    "download": "开启后会一次性下载语音，约 {{mb}} MB；之后将被缓存。",
+    "sub": "你可以随时在侧边栏的 {{section}} 部分更改此设置、选择语音，并决定播报哪些事件。",
+    "noThanks": "不用了",
+    "enable": "开启"
+  },
+  "offMap": {
+    "title": "{{system}} 不在此地图上",
+    "kspaceMap": "此地图的管理员已设置为飞行时不记录高安、低安或00星系。",
+    "kspaceYou": "你的\"不跟踪 K 空间\"设置已开启，因此不会记录高安、低安和00星系。",
+    "trackingOff": "跳跃追踪已关闭，因此你飞往的星系不会被添加。",
+    "readOnly": "你可以查看此地图，但不能添加内容。",
+    "locked": "此地图已锁定，因此不会添加任何内容。",
+    "add": "添加到地图",
+    "hide": "隐藏"
+  },
+  "scanPaste": {
+    "otherCharacter": "未粘贴扫描：只使用在 {{name}} 的 EVE 窗口中复制的扫描（Nexum 应用设置）。"
+  },
+  "rollPlan": {
+    "title": "通过计划",
+    "addShip": "添加舰船",
+    "myRoller": "我的滚洞船：{{name}}（{{cold}}/{{hot}}）",
+    "removeShip": "移除 {{name}}",
+    "ship": "舰船",
+    "toggleHeat": "在冷/热之间切换",
+    "out": "去",
+    "back": "回",
+    "flown": "已通过",
+    "removePass": "移除此次通过",
+    "outcome": {
+      "safe": "此次通过后的已用质量。洞不会在这次关闭。",
+      "risky": "此次通过后的已用质量。洞可能在这次关闭。",
+      "collapse": "此次通过后的已用质量。洞会在这次关闭。"
+    },
+    "strands": "第 {{n}} 次通过可能在 {{ship}} 位于对面时关闭洞。",
+    "addPass": "添加通过",
+    "flyNext": "执行下一次",
+    "flyNextTitle": "{{ship}} 通过：已用质量增加 {{mass}}",
+    "undoFlown": "撤销已通过",
+    "clear": "清空计划",
+    "tooHeavy": "对这个洞来说太重（最大跳跃质量 {{max}}）"
+  },
+  "errorScreen": {
+    "title": "出错了",
+    "hint": "Nexum 遇到错误并已停止。重新加载即可继续。如需报告，请复制详细信息并发送给我们。",
+    "reload": "重新加载",
+    "copy": "复制错误详情"
+  },
+  "exportSystems": {
+    "title": "导出星系",
+    "format": "格式",
+    "formats": {
+      "csv": "CSV",
+      "tsv": "制表符分隔",
+      "json": "JSON"
+    },
+    "skipLocked": "排除已锁定的星系（{{count}}）",
+    "summary": "星系：{{systems}}。行数：{{rows}}，每个信号一行。",
+    "loading": "正在加载星系…",
+    "loadFailed": "无法加载这些星系。",
+    "copy": "复制",
+    "save": "保存文件",
+    "copied": "已复制到剪贴板。",
+    "copyFailed": "无法复制到剪贴板。"
+  },
+  "groupMeaning": {
+    "map": "地图",
+    "chain": "已保存的链路",
+    "title": "分组表示",
+    "label": "标签"
+  },
+  "importSystems": {
+    "title": "导入星系",
+    "intro": "粘贴多行，或打开带表头行的 CSV 或制表符分隔文件。列：group, system, signature, sig-type, name, to-system, from-type, to-type, size, mass-remaining, life-remaining。只有 system 是必需的。这张地图已有的星系保持不变，只添加缺少的内容。",
+    "paste": "行",
+    "openFile": "打开文件…",
+    "meaningHint": {
+      "map": "分组只是备注，不做任何处理。",
+      "chain": "每个洞口连成一条路径的分组，会以分组名称保存为链路。",
+      "label": "每个分组会作为自定义文本标签加到其星系上（每个星系最多三个）。"
+    },
+    "noHeader": "没有含 \"system\" 列的表头行。",
+    "lookupFailed": "无法查询星系名称。请重试。",
+    "checking": "正在检查星系名称…",
+    "summary": "就绪：{{good}} 行。因问题而跳过：{{bad}}。",
+    "col": {
+      "system": "星系",
+      "signature": "信号",
+      "toSystem": "目标星系",
+      "check": "检查"
+    },
+    "rowOk": "正常",
+    "error": {
+      "noSystem": "没有星系。",
+      "unknownSystem": "不是 EVE 星系。",
+      "badSignature": "信号格式应为 ABC-123。",
+      "badSigType": "未知的信号类型。",
+      "whOnly": "非虫洞信号带有虫洞信息。",
+      "unknownToSystem": "目标星系不是 EVE 星系。",
+      "sameSystem": "虫洞不能通往自己所在的星系。",
+      "badType": "不是虫洞类型。",
+      "bothK162": "两端不能都是 K162。",
+      "badSize": "尺寸必须是 S、M、L 或 XL。",
+      "sizeMismatch": "该尺寸与虫洞类型不符。",
+      "badMass": "质量必须是 100、50 或 10。",
+      "badLife": "寿命必须是 48、24、4、1 或 0。"
+    },
+    "notPaths": "以下分组未保存为链路，因为其虫洞不能连成一条路径：{{groups}}",
+    "import": "导入（{{count}}）",
+    "importing": "正在导入…",
+    "done": "已导入。新增星系：{{systems}}，连接：{{connections}}，信号：{{signatures}}，标签：{{labels}}，链路：{{chains}}。",
+    "failed": "无法导入这些星系。",
+    "fileTooBig": "文件太大（最多 2 MB）。",
+    "fileFailed": "无法读取该文件。"
+  },
+  "chainNumber": {
+    "toggle": "从家开始为链路编号（L+1）",
+    "hint": "每个星系在第一次经虫洞跳入时获得编号：从家出发为 1、2、3，从 5 出发为 51、52，依此类推。虫洞书签以其通往星系的编号开头，因此在 EVE 中按链路顺序排列。星系在地图上时，编号归它所有；星系移除后，编号可供下一个洞使用。",
+    "set": "设置链路编号…",
+    "setTitle": "链路编号",
+    "setMessage": "{{name}} 的链编号。其下的编号会一起变（7 改为 3 时，71 变为 31）。留空即清除它及其下的编号。",
+    "invalid": "链路编号只能是数字，如 51；大于 9 的部分前加一个点，如 5.10。",
+    "inUse": "{{label}} 在此地图上已被使用，或其下已有编号。",
+    "beneathOwn": "{{label}} 会把 {{from}} 放到它自己下面：每一位数字代表离 home 再远一个洞，所以 {{label}} 是从 {{from}} 出去的洞。",
+    "saveFailed": "无法保存链编号。"
+  },
+  "usage": {
+    "title": "Nexum 使用情况",
+    "subtitle": "eve-nexum.com 与自托管 Nexum 实例的月活跃用户。",
+    "updated": "更新于 {{time}}",
+    "loading": "加载中...",
+    "failed": "无法加载使用数据。",
+    "notFound": "此链接已关闭或不存在。",
+    "kpi": {
+      "total": "活跃用户（近 30 天）",
+      "live": "eve-nexum.com",
+      "liveGaNote": "Google Analytics",
+      "liveSignedInNote": "已登录飞行员",
+      "selfHosted": "自托管",
+      "installs": "实例数：{{count}}",
+      "desktop": "桌面应用",
+      "desktopNote": "飞行员（近 30 天）"
+    },
+    "chart": {
+      "title": "月活跃用户"
+    },
+    "table": {
+      "month": "月份",
+      "live": "eve-nexum.com（Analytics）",
+      "signedIn": "eve-nexum.com（已登录）",
+      "selfHosted": "自托管",
+      "installs": "实例数",
+      "total": "合计"
+    },
+    "breakdown": {
+      "title": "实例",
+      "modes": "服务器模式",
+      "versions": "版本",
+      "languages": "语言（活跃飞行员）",
+      "features": "使用中的功能"
+    },
+    "modes": {
+      "solo": "个人",
+      "corp": "军团",
+      "alliance": "联盟"
+    },
+    "features": {
+      "chainNumbering": "启用链编号（L+1）的地图",
+      "autoRemove": "启用自动移除的地图",
+      "crossMapSync": "启用跨地图同步的地图",
+      "discord": "启用 Discord 提醒的组织"
+    },
+    "notes": {
+      "title": "统计方式",
+      "live": "eve-nexum.com：Google Analytics 统计的活跃用户。已登录飞行员指近 30 天使用过本站的角色。",
+      "selfHosted": "自托管：每个实例每天匿名发送近 30 天活跃飞行员数；每月取各实例当月最后一次的数值。各实例相加，因此同时使用两个实例的飞行员会被计算两次。",
+      "noGa": "未连接 Google Analytics，因此 eve-nexum.com 显示已登录飞行员。",
+      "old": "版本过旧、无法发送数据而未计入的实例：{{count}}。"
+    },
+    "share": {
+      "title": "分享链接",
+      "hint": "任何拿到链接的人无需登录即可查看此页面。生成新链接会关闭旧链接。",
+      "create": "生成链接",
+      "replace": "生成新链接",
+      "remove": "关闭链接",
+      "copy": "复制",
+      "copied": "链接已复制",
+      "active": "链接已开启（生成于 {{time}}）。链接只在生成时显示，如需再次使用请生成新链接。",
+      "none": "尚无链接。"
+    }
+  },
+  "useful": {
+    "hint": "输入文字，只显示匹配的分组、星系或建筑。距离从你的路线起点算起。",
+    "chooseGroups": "选择分组",
+    "chooseGroupsHint": "选择此面板显示哪些分组。拖动分组的手柄可调整顺序。",
+    "allHidden": "所有分组都已隐藏。点击齿轮显示一些。",
+    "addToClosest": "添加到最近星系",
+    "removeFromClosest": "从最近星系移除",
+    "moreHere_other": "此处另有 {{count}} 个",
+    "noStructureKind": "你的军团没有这一类的建筑。",
+    "structureKinds": {
+      "all": "所有可停靠",
+      "citadel": "堡垒",
+      "engineering": "工程复合体",
+      "refinery": "精炼厂"
+    },
+    "filter": "筛选...",
+    "noMatch": "没有匹配项。",
+    "regionVia": "最近的星系：{{system}}"
+  },
+  "pilots": {
+    "feed": "情报频道",
+    "pasteLocal": "粘贴本地",
+    "mapFilter": "显示目击记录来自",
+    "allMaps": "所有地图",
+    "pastePlaceholder": "在此粘贴本地成员列表",
+    "recordsIn": "列表中的每个人都会记录为在 {{system}} 被看到。",
+    "pickSystem": "请先在地图上选择一个星系：飞行员会记录在那里。",
+    "cantRecord": "你可以查看此地图但不能添加内容，因此无法在此记录粘贴。",
+    "check": "检查",
+    "notLocal": "这不是本地成员列表。请从本地聊天的成员列表中复制名字。",
+    "inLocal": "{{system}} 本地：{{count}}",
+    "seenElsewhere_other": "在另外 {{count}} 个星系见过",
+    "lastSeen": "最后见于 {{system}}，{{ago}}",
+    "notSeen": "过去 30 天内未见",
+    "sightings_other": "{{count}} 次目击",
+    "unknown_other": "有 {{count}} 个名字未找到（拼写错误或已删除的角色）。",
+    "watched": "关注的飞行员（{{count}}）",
+    "watchedEmpty": "在本地粘贴中为飞行员加星，或按名字添加，即可查看其去过的地方。",
+    "showHeat": "在地图上显示 {{name}} 被看到的位置",
+    "hideHeat": "从地图上隐藏 {{name}}",
+    "fromLocal": "本地",
+    "fromIntel": "情报",
+    "addPlaceholder": "按名字添加飞行员",
+    "add": "添加",
+    "noSuchPilot": "没有名为 {{name}} 的飞行员。",
+    "watch": "关注此飞行员",
+    "unwatch": "取消关注",
+    "heatShowing": "正在显示 {{name}}",
+    "heatPick": "请在情报面板中选择飞行员",
+    "markOnMap": "在地图上标记",
+    "markOnMapHint": "在每个见过关注飞行员的星系上做标记",
+    "seenHere": "在此见过的关注飞行员：{{list}}",
+    "suggestions": "在你的地图上出现过的飞行员"
   }
 }

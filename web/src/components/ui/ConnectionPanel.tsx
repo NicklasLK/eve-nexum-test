@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { mass, timeAgo } from '../../i18n/format';
+import { isProtectedGate } from '../../utils/gateProtection';
 import { useMapStore } from '../../store/mapStore';
 import { useConnectionJumps, useJumpLogStore, type JumpRow } from '../../store/jumpLogStore';
 import { useWormholeTypes } from '../../hooks/useWormholeTypes';
@@ -10,7 +11,9 @@ import { systemDisplayName } from '../../utils/systemName';
 import { useCharacterLocation } from '../../hooks/useCharacterLocation';
 import { WHTypeInfo } from './WHTypeInfo';
 import { Select } from './Select';
+import { RollPlanPanel } from './RollPlanPanel';
 import { inferredSize } from '../../utils/wormholeSize';
+import { SIDE_KEY, clampSide, readSideWidth } from '../../utils/panelSideWidth';
 import { effectiveExpiryMs, lifeBucket, knownMaxLifeHours } from '../../utils/whLifetime';
 import { ConfirmModal } from './ConfirmModal';
 import { IconPickerDialog } from './IconPickerDialog';
@@ -19,6 +22,9 @@ import { useUserSetting } from '../../hooks/useUserSetting';
 import { XIcon, TagIcon, ArrowSquareOutIcon } from '../../icons';
 import { DynamicIcon } from '../DynamicIcon';
 import { api } from '../../api/client';
+import { useScopeHeld } from '../../hooks/useScopeHeld';
+import { promptForScope } from '../../utils/scopePrompt';
+import { scheduleSigRemoval } from '../../store/sigRemovalQueue';
 import { useFlagPresets } from '../../hooks/useFlagPresets';
 import { useOrgFlagPresets } from '../../hooks/useOrgFlagPresets';
 import type { MassStatus, TimeStatus, ConnectionSize, Signature, SystemClass } from '../../types';
@@ -104,8 +110,59 @@ function detectWhType(
   return matches.find(t => t !== 'K162') ?? matches[0];
 }
 
+// Roller mass field, in millions of kg. Holds its own text while you type, so
+// clearing it to retype (100 -> 200) works: a fully controlled number input
+// snaps the last digit straight back, because "" isn't a number. Focus or a
+// double-click selects the whole value for the same reason.
+function MassInput({ valueM, onCommit }: { valueM: number; onCommit: (m: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const selectAll = (e: { currentTarget: HTMLInputElement }) => e.currentTarget.select();
+  return (
+    <input type="number" min={0} step={5}
+      value={draft ?? String(valueM)}
+      onFocus={selectAll}
+      onDoubleClick={selectAll}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        const m = parseFloat(e.target.value);
+        if (!isNaN(m)) onCommit(m);
+      }}
+      onBlur={() => setDraft(null)} />
+  );
+}
+
+// Mass used so far, in millions of kg, typed in by the pilot. Unlike the roller
+// fields it's shared (it goes to the server), so it's only sent once they're
+// done: Enter or leaving the field, not on every keystroke.
+function UsedMassInput({ valueM, disabled, onCommit }: {
+  valueM: number; disabled: boolean; onCommit: (m: number) => void;
+}) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const shown = String(Math.round(valueM * 10) / 10);
+  const commit = () => {
+    if (draft === null) return;
+    const m = parseFloat(draft);
+    setDraft(null);
+    if (!isNaN(m) && m >= 0 && String(m) !== shown) onCommit(m);
+  };
+  return (
+    <input type="number" min={0} step={10} disabled={disabled}
+      value={draft ?? shown}
+      onFocus={(e) => e.currentTarget.select()}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={commit}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') commit();
+        if (e.key === 'Escape') { e.stopPropagation(); setDraft(null); }
+      }} />
+  );
+}
+
 export function ConnectionPanel() {
   const { t } = useTranslation();
+  // Without the ship scope there is never a current ship: the button says so
+  // and offers to enable it, rather than looking like you're in no ship.
+  const shipHeld = useScopeHeld('ship');
   const fmtMass = (kg: number) => mass(t, kg);
   const collapseLabel: Record<string, string> = {
     open:      t('connPanel.collapse.open'),
@@ -149,6 +206,31 @@ export function ConnectionPanel() {
   // the map it describes. Both the choice and the window geometry are
   // cross-device settings, so the panel comes back where it was left.
   const [floating, setFloating] = useUserSetting<boolean>('nexum.connPanel.float', true);
+  // Beside the map, the docked panel is a column in the system panel's slot and
+  // at its width. Left as the row-mode strip, its columns wouldn't shrink, so in
+  // that row it pushed the map to zero width and filled the screen.
+  const sideBySide = useMapStore((s) => s.panelSideBySide);
+  const asColumn = !floating && sideBySide;
+  // The column's width is the system panel's: same setting, same handle, so
+  // resizing either one sets both.
+  const [sideWidth, setSideWidth] = useState(readSideWidth);
+  const onSideResize = (e: React.MouseEvent) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = sideWidth;
+    let next = startW;
+    const onMove = (ev: MouseEvent) => {
+      next = clampSide(startW + (startX - ev.clientX));
+      setSideWidth(next);
+    };
+    const onUp = () => {
+      localStorage.setItem(SIDE_KEY, String(next));
+      document.removeEventListener('mousemove', onMove);
+      document.removeEventListener('mouseup', onUp);
+    };
+    document.addEventListener('mousemove', onMove);
+    document.addEventListener('mouseup', onUp);
+  };
   const [savedGeo, setSavedGeo] = useUserSetting<PanelGeometry>('nexum.connPanel.geometry', DEFAULT_GEO);
   // Height follows the content until the pilot drags the corner. A stargate link
   // is two lines and a button; a wormhole with a jump log is many times that, and
@@ -281,12 +363,19 @@ export function ConnectionPanel() {
     return s.whType ? `${code} · ${s.whType}` : code;
   };
 
-  const whSpec = conn.type ? whTypes[conn.type.toUpperCase()] : undefined;
+  // A catalog entry with no mass (K162: its numbers belong to the other end's
+  // type) is no spec at all. Treated as one, it read as a hole with nothing
+  // left and showed COLLAPSED, max jump "—".
+  const rawSpec = conn.type ? whTypes[conn.type.toUpperCase()] : undefined;
+  const whSpec = rawSpec && rawSpec.totalMass > 0 ? rawSpec : undefined;
   const massUsed = conn.massUsed ?? 0;
 
-  const addMass = (kg: number) => {
+  const addMass = (kg: number) => setMassUsed(massUsed + kg);
+
+  // The mass that has gone through, from a pass or typed in by the pilot.
+  const setMassUsed = (kg: number) => {
     if (!whSpec) return;
-    const next = Math.max(0, massUsed + kg);
+    const next = Math.max(0, kg);
     // Derive the status from the WORST-case remaining — the same basis as the
     // calculator's fill bar and pass warnings — so a pass that pushes the hole
     // into the critical band flags Critical, not just Destabilized. Deriving
@@ -294,7 +383,20 @@ export function ConnectionPanel() {
     // destabilized.
     const r = massRange(whSpec.totalMass, next);
     const nextStatus = deriveStatus(r.worstRemaining / (r.worstTotal || 1));
-    update({ massUsed: next, massStatus: nextStatus });
+    update({ massUsed: next, massStatus: nextStatus, ...rollBrokenPatch(next) });
+  };
+
+  // Past even the best-case total, the hole is gone: mark the link broken, the
+  // same as a vanished sig, so auto-remove clears it. Backing out of that (undo,
+  // reset) restores it, but only a link the roll broke. One broken for another
+  // reason, like its sig disappearing, stays broken.
+  const rollBrokenPatch = (next: number): { broken?: boolean } => {
+    if (!whSpec || !conn) return {};
+    const was = collapseState(whSpec.totalMass, massUsed) === 'collapsed';
+    const now = collapseState(whSpec.totalMass, next) === 'collapsed';
+    if (now && !conn.broken) return { broken: true };
+    if (!now && was && conn.broken) return { broken: false };
+    return {};
   };
 
   // A roller pass: add its mass, flip the side, push onto the undo stack.
@@ -329,12 +431,23 @@ export function ConnectionPanel() {
     addMass(-last);
   };
 
+  // Typed in: what's known to have gone through (the jump log, the fleet's own
+  // count). The passes on the undo stack no longer add up to it, so they go.
+  const enterMassUsed = (kg: number) => {
+    if (!conn) return;
+    if (stack.length) {
+      setStack([]);
+      saveSession(conn.id, { side, stack: [] });
+    }
+    setMassUsed(kg);
+  };
+
   const resetRoll = () => {
     if (!conn) return;
     setStack([]);
     setSide('home');
     saveSession(conn.id, { side: 'home', stack: [] });
-    update({ massUsed: 0, massStatus: 'stable' });
+    update({ massUsed: 0, massStatus: 'stable', ...rollBrokenPatch(0) });
   };
 
   // Picking a mass status by hand also seeds massUsed to that band's boundary,
@@ -353,9 +466,20 @@ export function ConnectionPanel() {
   // Wormhole-only fields (type, sig link, mass / time / size, rolling calc)
   // don't apply to stargates or Ansiblex jump bridges — only 'standard' links.
   const isWormhole = conn.connectionType === 'standard';
+  // A real stargate can never be removed, so don't offer to.
+  const lockedGate = isProtectedGate(conn, map);
+
+  // The backing sigs each end links to, as loaded for this panel.
+  const linkedSigs = ([
+    [conn.sourceId, conn.sourceSignatureId, endpointSigs.src],
+    [conn.targetId, conn.targetSignatureId, endpointSigs.tgt],
+  ] as Array<[string, string | null, Signature[]]>).flatMap(([systemId, sigId, sigs]) => {
+    const sig = sigId ? sigs.find((x) => x.id === sigId) : undefined;
+    return sig ? [{ systemId, sig }] : [];
+  });
 
   const body = (
-    <aside className={`system-panel${floating ? ' system-panel--float' : ''}`}>
+    <aside className={`system-panel${floating ? ' system-panel--float' : ''}${asColumn ? ' system-panel--conn-side' : ''}`}>
       {/* Title + broken banner stack as one left column, so the banner sits
           directly under the connection name and wraps within it instead of
           becoming its own squeezed column that overlaps on narrow screens. */}
@@ -392,7 +516,12 @@ export function ConnectionPanel() {
 
         {conn.broken && (
           <div className="conn-broken-banner">
-            <span className="conn-broken-banner__text">{t('connPanel.brokenNotice')}</span>
+            {/* Say why it broke: a roll past collapse, not a deleted sig. */}
+            <span className="conn-broken-banner__text">
+              {whSpec && collapseState(whSpec.totalMass, massUsed) === 'collapsed'
+                ? t('connPanel.brokenNoticeRolled')
+                : t('connPanel.brokenNotice')}
+            </span>
             <button
               type="button"
               className="sys-btn"
@@ -705,6 +834,14 @@ export function ConnectionPanel() {
               max: fmtMass(whSpec.maxJumpMass),
             })}
           </div>
+          {/* Known how much has been through? Say so, rather than picking a
+              mass status, which only puts it on that band's edge. */}
+          <label className="roller__mass" title={t('connPanel.massUsedTitle')}>
+            <span>{t('connPanel.massUsedLabel')}</span>
+            <UsedMassInput valueM={massUsed / 1_000_000} disabled={!canEdit}
+              onCommit={(m) => enterMassUsed(Math.round(m * 1_000_000))} />
+            <span className="roller__unit">M</span>
+          </label>
 
           {/* Roller ship config (per-pilot, persisted) */}
           <div className="roller">
@@ -724,9 +861,14 @@ export function ConnectionPanel() {
               <button
                 type="button"
                 className="sys-btn"
-                disabled={!canUseMyShip}
-                title={canUseMyShip ? t('connPanel.useMyShipTitle', { ship: myShip!.typeName, mass: fmtMass(myShip!.mass!) }) : t('connPanel.noCurrentShip')}
-                onClick={() => canUseMyShip && setRoller({ name: myShip!.typeName, coldKg: myShip!.mass!, hotKg: myShip!.mass! + PROP_MASS })}
+                disabled={shipHeld && !canUseMyShip}
+                title={!shipHeld
+                  ? t('scopes.needsSelf', { group: t('scopes.groups.ship.title') })
+                  : canUseMyShip ? t('connPanel.useMyShipTitle', { ship: myShip!.typeName, mass: fmtMass(myShip!.mass!) }) : t('connPanel.noCurrentShip')}
+                onClick={() => {
+                  if (!shipHeld) { promptForScope('ship'); return; }
+                  if (canUseMyShip) setRoller({ name: myShip!.typeName, coldKg: myShip!.mass!, hotKg: myShip!.mass! + PROP_MASS });
+                }}
               >
                 {t('connPanel.useMyShip')}
               </button>
@@ -734,14 +876,12 @@ export function ConnectionPanel() {
             <div className="roller__masses">
               <label className="roller__mass">
                 <span>{t('connPanel.cold')}</span>
-                <input type="number" min={0} step={5} value={roller.coldKg / 1_000_000}
-                  onChange={(e) => { const m = parseFloat(e.target.value); if (!isNaN(m)) setMass('coldKg', m); }} />
+                <MassInput valueM={roller.coldKg / 1_000_000} onCommit={(m) => setMass('coldKg', m)} />
                 <span className="roller__unit">M</span>
               </label>
               <label className="roller__mass">
                 <span>{t('connPanel.hot')}</span>
-                <input type="number" min={0} step={5} value={roller.hotKg / 1_000_000}
-                  onChange={(e) => { const m = parseFloat(e.target.value); if (!isNaN(m)) setMass('hotKg', m); }} />
+                <MassInput valueM={roller.hotKg / 1_000_000} onCommit={(m) => setMass('hotKg', m)} />
                 <span className="roller__unit">M</span>
               </label>
             </div>
@@ -758,16 +898,8 @@ export function ConnectionPanel() {
                 <strong>{side === 'home' ? t('connPanel.homeSideLabel') : t('connPanel.farSideLabel')}</strong>
               </div>
 
+              {/* Cold then hot, the same order as the mass inputs above. */}
               <div className="roll-pass">
-                <button
-                  type="button"
-                  className={`sys-btn roll-pass__btn roll-pass__btn--${hotOutcome}`}
-                  disabled={!canEdit || tooHeavyHot}
-                  title={tooHeavyHot ? t('connPanel.tooHeavyHotTitle') : t('connPanel.passTitle', { mass: fmtMass(roller.hotKg), side: nextEndsFar ? t('connPanel.far') : t('connPanel.home') })}
-                  onClick={() => onPass(roller.hotKg)}
-                >
-                  {t('connPanel.passHot', { mass: massShort(roller.hotKg) })}
-                </button>
                 <button
                   type="button"
                   className={`sys-btn roll-pass__btn roll-pass__btn--${coldOutcome}`}
@@ -777,8 +909,21 @@ export function ConnectionPanel() {
                 >
                   {t('connPanel.passCold', { mass: massShort(roller.coldKg) })}
                 </button>
+                <button
+                  type="button"
+                  className={`sys-btn roll-pass__btn roll-pass__btn--${hotOutcome}`}
+                  disabled={!canEdit || tooHeavyHot}
+                  title={tooHeavyHot ? t('connPanel.tooHeavyHotTitle') : t('connPanel.passTitle', { mass: fmtMass(roller.hotKg), side: nextEndsFar ? t('connPanel.far') : t('connPanel.home') })}
+                  onClick={() => onPass(roller.hotKg)}
+                >
+                  {t('connPanel.passHot', { mass: massShort(roller.hotKg) })}
+                </button>
               </div>
 
+              {/* Say why the hot pass is off, not only in its tooltip. */}
+              {tooHeavyHot && (
+                <div className="roll-guidance roll-guidance--warn">{t('connPanel.tooHeavyHotTitle')}</div>
+              )}
               <div className={`roll-guidance roll-guidance--${guidanceLevel}`}>{guidanceText}</div>
 
               <div className="roll-actions">
@@ -806,6 +951,18 @@ export function ConnectionPanel() {
                 ))}
             </div>
           </details>
+
+          {/* Plan several ships' passes, in order, hot or cold. */}
+          <RollPlanPanel
+            connId={conn.id}
+            totalMass={whSpec.totalMass}
+            maxJumpMass={whSpec.maxJumpMass}
+            massUsed={massUsed}
+            roller={roller}
+            canEdit={canEdit}
+            addMass={addMass}
+            massShort={massShort}
+          />
         </div>
         );
       })() : conn.type ? (
@@ -916,15 +1073,50 @@ export function ConnectionPanel() {
       )}
       </>)}
 
-      <button
-        className="btn btn--danger"
-        onClick={() => { removeConnection(conn.id); }}
-      >
-        {t('connPanel.removeConnection')}
-      </button>
+      {lockedGate ? (
+        <p className="conn-gate-note">{t('connPanel.gateProtected')}</p>
+      ) : (
+      <div className="conn-remove">
+        {/* Only offered when there is a linked sig to take with it. */}
+        {linkedSigs.length > 0 && (
+          <button
+            type="button"
+            className="btn btn--danger"
+            onClick={() => {
+              if (!canEdit) return;
+              // The hole is gone, so its linked sigs go with it, rather than
+              // being left in the sig lists to clear by hand. The connection
+              // goes first: deleting a sig that backs a live link would only
+              // mark it broken.
+              removeConnection(conn.id);
+              for (const { systemId, sig } of linkedSigs) scheduleSigRemoval(map.id, systemId, sig, 0);
+            }}
+          >
+            {t('connPanel.removeConnectionAndSigs')}
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn btn--ghost"
+          onClick={() => { removeConnection(conn.id); }}
+        >
+          {t('connPanel.removeConnection')}
+        </button>
+      </div>
+      )}
     </aside>
   );
 
+  // The handle sits on a wrapper rather than the panel, which scrolls in this
+  // layout and would carry a handle inside it out of reach.
+  if (asColumn) {
+    return (
+      <div className="conn-side" style={{ width: sideWidth }}>
+        <div className="system-panel__resize-handle" onMouseDown={onSideResize} />
+        {body}
+      </div>
+    );
+  }
   if (!floating) return body;
 
   // Clamp the remembered geometry to the CURRENT viewport, so a window placed on

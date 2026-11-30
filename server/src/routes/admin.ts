@@ -1,14 +1,17 @@
 import { Router, type Request } from 'express';
 import { esiFetch } from '../utils/esi.js';
-import { getValidToken } from '../utils/eveToken.js';
+import { getValidToken, isScopeMissing } from '../utils/eveToken.js';
+import { SCOPE } from '../utils/esiScopes.js';
 import { db } from '../db.js';
 import { EXTRA_KEYS, isExtraKey, missingExtras } from '../scopes.js';
 import { requireAdmin } from '../middleware/requireAdmin.js';
 import { requireAdminRead } from '../middleware/requireAdminRead.js';
 import { requireReportsAccess, isReportsCharacter, corpScopeFor } from '../middleware/requireReportsAccess.js';
+import { buildUsageReport, createUsageShare, deleteUsageShare, usageShareStatus } from '../services/usageStats.js';
 import { isAdmin, isAllianceAdmin } from '../middleware/authContext.js';
 import { config } from '../config.js';
 import { isDiscordWebhookUrl } from '../services/discord.js';
+import { SPECIAL_KINDS } from '../services/killTags.js';
 import { getVersionStatus } from '../services/versionCheck.js';
 import { createLogger } from '../utils/logger.js';
 import { invalidateSessionsForUser } from '../utils/sessionInvalidate.js';
@@ -17,10 +20,16 @@ import {
   parsePresets, resolveWriteScope, readScopePresets, writeScopePresets, MAX_FLAG_PRESETS,
 } from '../services/flagPresets.js';
 import { readDefaults, captureFrom, clearDefaults } from '../services/uiDefaults.js';
+import {
+  backgroundWriteScope, listBackgrounds, addBackground, removeBackground, renameBackground,
+  setDefaultBackground, readBackgroundImage, sniffImage, BackgroundLimit,
+  MAX_BACKGROUNDS, MAX_BACKGROUND_BYTES, MAX_BACKGROUND_NAME,
+} from '../services/orgBackgrounds.js';
+import { sendBackgroundImage } from './backgrounds.js';
 import { resolveEntityNames } from '../services/entityNames.js';
 import {
   standingPermitsTarget, grantKindAllowedForInstall,
-  requiresPositiveStanding, type GrantKind,
+  requiresPositiveStanding, orgStandingsReaders, type GrantKind,
 } from '../services/accessGrants.js';
 import {
   getStandingsLoginSettings, setSetting,
@@ -594,7 +603,16 @@ adminRouter.post('/access-grants/:id/invite-mail', async (req, res) => {
     : `${bodyRaw}\n\n${FRONTEND_URL}`;
 
   try {
-    const token = await getValidToken(req.session.userId!);
+    let token: string;
+    try { token = await getValidToken(req.session.userId!, [SCOPE.openWindow]); }
+    catch (err) {
+      // Same answer as ESI's own 403 below: a fresh login fixes it.
+      if (isScopeMissing(err)) {
+        res.status(502).json({ error: 'scope_missing', status: 403, message: 'ESI scope not granted' });
+        return;
+      }
+      throw err;
+    }
     const esiRes = await esiFetch('https://esi.evetech.net/latest/ui/openwindow/newmail/', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -656,9 +674,11 @@ adminRouter.delete('/access-grants/:id', async (req, res) => {
 // ── Standings auto-admit ("friends") settings — Phase 3 ──────────────────────
 
 // GET /api/admin/access-settings — current standings auto-admit toggle + level.
+// orgStandingsReaders: how many members can keep the standings list the gate
+// reads up to date (0 = nobody has allowed it; the page warns).
 adminRouter.get('/access-settings', async (_req, res) => {
-  const s = await getStandingsLoginSettings();
-  res.json({ standingsLoginEnabled: s.enabled, standingsLoginThreshold: s.threshold });
+  const [s, orgStandingsReadersCount] = await Promise.all([getStandingsLoginSettings(), orgStandingsReaders()]);
+  res.json({ standingsLoginEnabled: s.enabled, standingsLoginThreshold: s.threshold, orgStandingsReaders: orgStandingsReadersCount });
 });
 
 // PATCH /api/admin/access-settings — update the standings auto-admit settings.
@@ -729,6 +749,111 @@ adminRouter.delete('/ui-defaults', async (req, res) => {
     res.json({ ok: true });
   } catch (err) {
     log.error('ui-defaults clear failed:', err);
+    res.status(500).json({ error: 'Database query failed' });
+  }
+});
+
+// ── Map backgrounds ───────────────────────────────────────────────────────────
+// Pictures the org's members can show behind the map (services/orgBackgrounds.ts):
+// up to five, one the default. Corp and alliance installs only; on a solo
+// install the scope is null and the tab says so.
+
+const BG_UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A name an admin typed: no control characters, trimmed, capped. */
+function backgroundName(v: unknown): string {
+  return typeof v === 'string'
+    ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_BACKGROUND_NAME)
+    : '';
+}
+
+adminRouter.get('/backgrounds', async (req, res) => {
+  const scope = backgroundWriteScope(req);
+  if (!scope) { res.json({ scope: null, backgrounds: [], max: MAX_BACKGROUNDS }); return; }
+  try {
+    res.json({ scope: scope.kind, backgrounds: await listBackgrounds(scope), max: MAX_BACKGROUNDS });
+  } catch (err) {
+    log.error('backgrounds read failed:', err);
+    res.status(500).json({ error: 'Database query failed' });
+  }
+});
+
+// The admin's own org's picture, for the editor (a member's read may point at
+// a different org while the alliance has none yet).
+adminRouter.get('/backgrounds/:id/image', async (req, res) => {
+  const scope = backgroundWriteScope(req);
+  if (!scope || !BG_UUID_RE.test(req.params.id)) { res.status(404).json({ error: 'Not found' }); return; }
+  try {
+    sendBackgroundImage(res, await readBackgroundImage(scope, req.params.id));
+  } catch (err) {
+    log.error('background image read failed:', err);
+    res.status(500).json({ error: 'Database query failed' });
+  }
+});
+
+// POST { data: base64 picture, name? }. The admin's browser has already scaled
+// it down; here only the size and the real type (from its bytes) are checked.
+adminRouter.post('/backgrounds', async (req, res) => {
+  const scope = backgroundWriteScope(req);
+  if (!scope) { res.status(400).json({ error: 'No org context' }); return; }
+  const body = req.body as { data?: unknown; name?: unknown } | undefined;
+  if (typeof body?.data !== 'string' || body.data.length > Math.ceil(MAX_BACKGROUND_BYTES / 3) * 4 + 4) {
+    res.status(413).json({ error: 'too_big' }); return;
+  }
+  const buf = Buffer.from(body.data, 'base64');
+  const mime = sniffImage(buf);
+  if (!mime) { res.status(400).json({ error: 'not_an_image' }); return; }
+  if (buf.length > MAX_BACKGROUND_BYTES) { res.status(413).json({ error: 'too_big' }); return; }
+  try {
+    const added = await addBackground(scope, buf, mime, backgroundName(body.name), req.session.userId ?? null);
+    await audit(req, null, null, 'background_add', null, JSON.stringify({ id: added.id, name: added.name, bytes: buf.length }));
+    res.json(added);
+  } catch (err) {
+    if (err instanceof BackgroundLimit) { res.status(409).json({ error: 'limit', max: MAX_BACKGROUNDS }); return; }
+    log.error('background add failed:', err);
+    res.status(500).json({ error: 'Database query failed' });
+  }
+});
+
+// PATCH { name } -- rename.
+adminRouter.patch('/backgrounds/:id', async (req, res) => {
+  const scope = backgroundWriteScope(req);
+  if (!scope || !BG_UUID_RE.test(req.params.id)) { res.status(404).json({ error: 'Not found' }); return; }
+  const name = backgroundName((req.body as { name?: unknown } | undefined)?.name);
+  try {
+    if (!(await renameBackground(scope, req.params.id, name))) { res.status(404).json({ error: 'Not found' }); return; }
+    res.json({ ok: true });
+  } catch (err) {
+    log.error('background rename failed:', err);
+    res.status(500).json({ error: 'Database query failed' });
+  }
+});
+
+adminRouter.delete('/backgrounds/:id', async (req, res) => {
+  const scope = backgroundWriteScope(req);
+  if (!scope || !BG_UUID_RE.test(req.params.id)) { res.status(404).json({ error: 'Not found' }); return; }
+  try {
+    if (!(await removeBackground(scope, req.params.id))) { res.status(404).json({ error: 'Not found' }); return; }
+    await audit(req, null, null, 'background_remove', JSON.stringify({ id: req.params.id }), null);
+    res.json({ ok: true });
+  } catch (err) {
+    log.error('background remove failed:', err);
+    res.status(500).json({ error: 'Database query failed' });
+  }
+});
+
+// PUT { id | null } -- the default members see; null for none.
+adminRouter.put('/backgrounds/default', async (req, res) => {
+  const scope = backgroundWriteScope(req);
+  if (!scope) { res.status(400).json({ error: 'No org context' }); return; }
+  const id = (req.body as { id?: unknown } | undefined)?.id ?? null;
+  if (id !== null && (typeof id !== 'string' || !BG_UUID_RE.test(id))) { res.status(400).json({ error: 'invalid id' }); return; }
+  try {
+    if (!(await setDefaultBackground(scope, id))) { res.status(404).json({ error: 'Not found' }); return; }
+    await audit(req, null, null, 'background_default', null, JSON.stringify({ id }));
+    res.json({ ok: true });
+  } catch (err) {
+    log.error('background default failed:', err);
     res.status(500).json({ error: 'Database query failed' });
   }
 });
@@ -920,25 +1045,28 @@ const WH_TYPE_RE = /^[A-Z][0-9]{3}$/;
 
 interface WhSettingsRow {
   allRegions: boolean; regions: string[]; notifyChains: boolean;
-  notifyK162: boolean; notifyExits: boolean;
+  notifyK162: boolean; notifyExits: boolean; notifyEol: boolean; notifyThera: boolean;
   whTypes: string[]; whClasses: string[]; whSizes: string[];
   connectionsWebhook: string | null; chainsWebhook: string | null;
   exitsMinSecurity: number;
   killWebhook: string | null; killMinIsk: string; // kill_min_isk is BIGINT -> string
+  specialKillWebhook: string | null; specialKillKinds: string[];
 }
 const WH_SETTINGS_COLS = `all_regions AS "allRegions", regions, notify_chains AS "notifyChains",
                           notify_k162 AS "notifyK162", notify_exits AS "notifyExits",
+                          notify_eol AS "notifyEol", notify_thera AS "notifyThera",
                           wh_types AS "whTypes", wh_classes AS "whClasses", wh_sizes AS "whSizes",
                           connections_webhook AS "connectionsWebhook", chains_webhook AS "chainsWebhook",
                           exits_min_security AS "exitsMinSecurity",
-                          kill_webhook AS "killWebhook", kill_min_isk AS "killMinIsk"`;
+                          kill_webhook AS "killWebhook", kill_min_isk AS "killMinIsk",
+                          special_kill_webhook AS "specialKillWebhook", special_kill_kinds AS "specialKillKinds"`;
 
 // GET /api/admin/discord — current settings + this org's maps with their
 // excluded state (excluded = NOT discord_notify).
 adminRouter.get('/discord', async (req, res) => {
   const scope = resolveDiscordScope(req);
   if (!scope) {
-    res.json({ scope: null, allRegions: true, regions: [], notifyChains: true, notifyK162: false, notifyExits: false, whTypes: [], whClasses: [], whSizes: [], connectionsWebhook: '', chainsWebhook: '', exitsMinSecurity: 0.45, killWebhook: '', killMinIsk: 0, maps: [] });
+    res.json({ scope: null, allRegions: true, regions: [], notifyChains: true, notifyK162: false, notifyExits: false, notifyEol: false, notifyThera: false, whTypes: [], whClasses: [], whSizes: [], connectionsWebhook: '', chainsWebhook: '', exitsMinSecurity: 0.45, killWebhook: '', killMinIsk: 0, specialKillWebhook: '', specialKillKinds: [...SPECIAL_KINDS], maps: [] });
     return;
   }
   // Literal SQL per branch (no interpolated identifiers) so the settings table /
@@ -961,6 +1089,8 @@ adminRouter.get('/discord', async (req, res) => {
     // Opt-in, so an org with no saved row reads as off rather than on.
     notifyK162:   row?.notifyK162 ?? false,
     notifyExits:  row?.notifyExits ?? false,
+    notifyEol:    row?.notifyEol ?? false,
+    notifyThera:  row?.notifyThera ?? false,
     whTypes:      row?.whTypes ?? [],
     whClasses:    row?.whClasses ?? [],
     whSizes:      row?.whSizes ?? [],
@@ -969,6 +1099,8 @@ adminRouter.get('/discord', async (req, res) => {
     exitsMinSecurity:   row?.exitsMinSecurity ?? 0.45,
     killWebhook:        row?.killWebhook ?? '',
     killMinIsk:         Number(row?.killMinIsk ?? 0),
+    specialKillWebhook: row?.specialKillWebhook ?? '',
+    specialKillKinds:   row?.specialKillKinds ?? [...SPECIAL_KINDS],
     maps:         maps.rows,
   });
 });
@@ -984,12 +1116,16 @@ adminRouter.put('/discord', async (req, res) => {
     whTypes?: unknown; whClasses?: unknown; whSizes?: unknown;
     connectionsWebhook?: unknown; chainsWebhook?: unknown; exitsMinSecurity?: unknown;
     killWebhook?: unknown; killMinIsk?: unknown;
+    notifyEol?: unknown; notifyThera?: unknown;
+    specialKillWebhook?: unknown; specialKillKinds?: unknown;
   };
   const allRegions   = body.allRegions !== false;   // default true
   const notifyChains = body.notifyChains !== false; // default true
   // These two are opt-in: anything but an explicit true reads as off.
   const notifyK162   = body.notifyK162  === true;
   const notifyExits  = body.notifyExits === true;
+  const notifyEol    = body.notifyEol   === true;
+  const notifyThera  = body.notifyThera === true;
 
   // Minimum kill ISK for the Discord kill alert. Non-negative integer; default 0
   // (notify for every kill the feed surfaces). Always written like the security
@@ -1019,7 +1155,8 @@ adminRouter.put('/discord', async (req, res) => {
   const conn  = resolveWebhook(body.connectionsWebhook);
   const chain = resolveWebhook(body.chainsWebhook);
   const kill  = resolveWebhook(body.killWebhook);
-  if (conn.bad || chain.bad || kill.bad) {
+  const special = resolveWebhook(body.specialKillWebhook);
+  if (conn.bad || chain.bad || kill.bad || special.bad) {
     res.status(400).json({ error: 'Webhook must be a Discord webhook URL (https://discord.com/api/webhooks/…)' });
     return;
   }
@@ -1042,14 +1179,19 @@ adminRouter.put('/discord', async (req, res) => {
   const whTypes   = [...new Set(asStrings(body.whTypes).map((s) => s.trim().toUpperCase()).filter((s) => WH_TYPE_RE.test(s)))];
   const whClasses = [...new Set(asStrings(body.whClasses).map((s) => s.trim()).filter((s) => WH_CLASSES.has(s)))];
   const whSizes   = [...new Set(asStrings(body.whSizes).map((s) => s.trim().toLowerCase()).filter((s) => WH_SIZES.has(s)))];
+  // Which special kills to alert on. Absent keeps all four (the default); an
+  // empty list is allowed, and just means the webhook never fires.
+  const specialKillKinds = Array.isArray(body.specialKillKinds)
+    ? SPECIAL_KINDS.filter((k) => asStrings(body.specialKillKinds).includes(k))
+    : [...SPECIAL_KINDS];
 
   // On an existing row, only overwrite a webhook column when the field was
   // provided (CASE on the `provided` flag); otherwise keep the stored value.
-  const params = [scope.id, allRegions, regions, notifyChains, whTypes, whClasses, whSizes, conn.value, chain.value, conn.provided, chain.provided, exitsMinSecurity, kill.value, kill.provided, killMinIsk, notifyK162, notifyExits];
+  const params = [scope.id, allRegions, regions, notifyChains, whTypes, whClasses, whSizes, conn.value, chain.value, conn.provided, chain.provided, exitsMinSecurity, kill.value, kill.provided, killMinIsk, notifyK162, notifyExits, notifyEol, notifyThera, special.value, special.provided, specialKillKinds];
   if (scope.kind === 'alliance') {
     await db.query(
-      `INSERT INTO alliance_discord_settings (alliance_id, all_regions, regions, notify_chains, wh_types, wh_classes, wh_sizes, connections_webhook, chains_webhook, exits_min_security, kill_webhook, kill_min_isk, notify_k162, notify_exits, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $12, $13, $15, $16, $17, NOW())
+      `INSERT INTO alliance_discord_settings (alliance_id, all_regions, regions, notify_chains, wh_types, wh_classes, wh_sizes, connections_webhook, chains_webhook, exits_min_security, kill_webhook, kill_min_isk, notify_k162, notify_exits, notify_eol, notify_thera, special_kill_webhook, special_kill_kinds, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $12, $13, $15, $16, $17, $18, $19, $20, $22, NOW())
        ON CONFLICT (alliance_id) DO UPDATE
          SET all_regions = EXCLUDED.all_regions, regions = EXCLUDED.regions,
              notify_chains = EXCLUDED.notify_chains, wh_types = EXCLUDED.wh_types,
@@ -1060,13 +1202,16 @@ adminRouter.put('/discord', async (req, res) => {
              kill_webhook = CASE WHEN $14 THEN EXCLUDED.kill_webhook ELSE alliance_discord_settings.kill_webhook END,
              kill_min_isk = EXCLUDED.kill_min_isk,
              notify_k162 = EXCLUDED.notify_k162, notify_exits = EXCLUDED.notify_exits,
+             notify_eol = EXCLUDED.notify_eol, notify_thera = EXCLUDED.notify_thera,
+             special_kill_webhook = CASE WHEN $21 THEN EXCLUDED.special_kill_webhook ELSE alliance_discord_settings.special_kill_webhook END,
+             special_kill_kinds = EXCLUDED.special_kill_kinds,
              updated_at = NOW()`,
       params,
     );
   } else {
     await db.query(
-      `INSERT INTO corp_discord_settings (corp_id, all_regions, regions, notify_chains, wh_types, wh_classes, wh_sizes, connections_webhook, chains_webhook, exits_min_security, kill_webhook, kill_min_isk, notify_k162, notify_exits, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $12, $13, $15, $16, $17, NOW())
+      `INSERT INTO corp_discord_settings (corp_id, all_regions, regions, notify_chains, wh_types, wh_classes, wh_sizes, connections_webhook, chains_webhook, exits_min_security, kill_webhook, kill_min_isk, notify_k162, notify_exits, notify_eol, notify_thera, special_kill_webhook, special_kill_kinds, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $12, $13, $15, $16, $17, $18, $19, $20, $22, NOW())
        ON CONFLICT (corp_id) DO UPDATE
          SET all_regions = EXCLUDED.all_regions, regions = EXCLUDED.regions,
              notify_chains = EXCLUDED.notify_chains, wh_types = EXCLUDED.wh_types,
@@ -1077,11 +1222,14 @@ adminRouter.put('/discord', async (req, res) => {
              kill_webhook = CASE WHEN $14 THEN EXCLUDED.kill_webhook ELSE corp_discord_settings.kill_webhook END,
              kill_min_isk = EXCLUDED.kill_min_isk,
              notify_k162 = EXCLUDED.notify_k162, notify_exits = EXCLUDED.notify_exits,
+             notify_eol = EXCLUDED.notify_eol, notify_thera = EXCLUDED.notify_thera,
+             special_kill_webhook = CASE WHEN $21 THEN EXCLUDED.special_kill_webhook ELSE corp_discord_settings.special_kill_webhook END,
+             special_kill_kinds = EXCLUDED.special_kill_kinds,
              updated_at = NOW()`,
       params,
     );
   }
-  res.json({ ok: true, allRegions, regions, notifyChains, notifyK162, notifyExits, whTypes, whClasses, whSizes, exitsMinSecurity, killMinIsk });
+  res.json({ ok: true, allRegions, regions, notifyChains, notifyK162, notifyExits, notifyEol, notifyThera, whTypes, whClasses, whSizes, exitsMinSecurity, killMinIsk, specialKillKinds });
 });
 
 // PATCH /api/admin/maps/:id/discord — exclude / re-include one of the org's
@@ -1112,6 +1260,7 @@ const WINDOW_INTERVALS: Record<string, string | null> = {
   '24h':   '24 hours',
   'week':  '7 days',
   'month': '30 days',
+  'quarter': '90 days',
   'year':  '365 days',
   'all':   null,
 };
@@ -1121,15 +1270,36 @@ function parseWindow(raw: unknown): { key: string; interval: string | null } {
   return { key, interval: WINDOW_INTERVALS[key] };
 }
 
-const USER_FILTERS = new Set(['logins', 'signatures', 'structures']);
+const USER_FILTERS = new Set([
+  'signatures', 'structures', 'active', 'inactive', 'new', 'systemsAdded', 'systemsDeleted',
+]);
 
 // GET /api/admin/reports/users — per-user activity summary.
-//   ?filter=logins|signatures|structures (optional)
-//   ?window=24h|week|month|year|all       (default 'all')
+//   ?filter=signatures|structures|active|inactive|new|systemsAdded|systemsDeleted (optional)
+//   ?window=24h|week|month|quarter|year|all (default 'all')
 //
 // Filter narrows rows to users whose chosen activity falls inside the
-// window. With no filter (default) every user is returned. Numeric columns
-// stay lifetime — the filter is purely a row-inclusion criterion.
+// window. With no filter (default) every user is returned. A window also
+// bounds the count columns (systems added/deleted, signatures by type) to
+// activity inside it; the "last ..." timestamps stay lifetime.
+// ── Usage (all installs) ────────────────────────────────────────────────
+// Monthly active users on this site and across self-hosted installs, and the
+// shareable link to the same page. The reports character only: it's every
+// install's numbers, not one org's.
+reportsRouter.get('/usage', async (req, res) => {
+  if (!isReportsCharacter(req)) { res.status(403).json({ error: 'Forbidden' }); return; }
+  res.json({ report: await buildUsageReport(), share: await usageShareStatus() });
+});
+reportsRouter.post('/usage/share', async (req, res) => {
+  if (!isReportsCharacter(req)) { res.status(403).json({ error: 'Forbidden' }); return; }
+  res.json({ token: await createUsageShare() });
+});
+reportsRouter.delete('/usage/share', async (req, res) => {
+  if (!isReportsCharacter(req)) { res.status(403).json({ error: 'Forbidden' }); return; }
+  await deleteUsageShare();
+  res.json({ ok: true });
+});
+
 reportsRouter.get('/users', async (req, res) => {
   const scope = corpScopeFor(req);
   if (scope === null) { res.status(403).json({ error: 'No corp affiliation' }); return; }
@@ -1150,47 +1320,62 @@ reportsRouter.get('/users', async (req, res) => {
     ? (req.session.role === 'alliance_admin' ? `u.alliance_id = $1` : `u.corp_id = $1`)
     : null;
 
-  // Row-inclusion conditions (user-scope + filter EXISTS). Joined with AND.
+  // The window as a SQL predicate on a timestamp column. TRUE for 'all', so
+  // every activity check below reads the same with or without a window.
+  let intervalParam: string | null = null;
+  if (window.interval) {
+    params.push(window.interval);
+    intervalParam = `$${params.length}::interval`;
+  }
+  const inWindow = (col: string) => (intervalParam ? `${col} >= NOW() - ${intervalParam}` : 'TRUE');
+
+  // Did the user log an event of these types (scoped to the admin's maps when
+  // `scoped`; scan events are map-agnostic, as in the counts below)?
+  const hasEvent = (types: string[], scoped: boolean) => `EXISTS (
+    SELECT 1 FROM user_events e
+    ${scoped ? 'JOIN maps m ON m.id = e.map_id' : ''}
+    WHERE e.user_id = u.id
+      AND e.event_type IN (${types.map((ty) => `'${ty}'`).join(', ')})
+      ${scoped ? `AND ${corpSql}` : ''}
+      AND ${inWindow('e.created_at')}
+  )`;
+  const hasStructure = `EXISTS (
+    SELECT 1 FROM map_structures st
+    JOIN map_systems sys ON sys.id = st.system_id
+    JOIN maps        m   ON m.id   = sys.map_id
+    WHERE st.created_by_user_id = u.id
+      AND ${corpSql}
+      AND ${inWindow('st.created_at')}
+  )`;
+  const hasAnomaly = `EXISTS (
+    SELECT 1 FROM map_anomalies a
+    JOIN map_systems sys ON sys.id = a.system_id
+    JOIN maps        m   ON m.id   = sys.map_id
+    WHERE a.created_by_user_id = u.id
+      AND ${corpSql}
+      AND ${inWindow('GREATEST(a.created_at, a.updated_at)')}
+  )`;
+  // Anything at all: a login, a move between systems, a scan or jump, a system
+  // added or deleted, a structure or anomaly. Event types are fixed literals.
+  const isActive = `(
+    (u.last_login_at IS NOT NULL AND ${inWindow('u.last_login_at')})
+    OR (u.last_known_system_at IS NOT NULL AND ${inWindow('u.last_known_system_at')})
+    OR ${hasEvent(['signature', 'jump', 'system_add', 'system_delete'], false)}
+    OR ${hasStructure}
+    OR ${hasAnomaly}
+  )`;
+
+  // Row-inclusion conditions (user-scope + filter). Joined with AND.
   const conditions: string[] = [];
   if (userScope) conditions.push(userScope);
-  if (filter && window.interval) {
-    params.push(window.interval);
-    const intervalParam = `$${params.length}::interval`;
-    if (filter === 'logins') {
-      conditions.push(`u.updated_at >= NOW() - ${intervalParam}`);
-    } else if (filter === 'signatures') {
-      conditions.push(`EXISTS (
-        SELECT 1 FROM user_events e
-        WHERE e.user_id = u.id
-          AND e.event_type = 'signature'
-          AND e.created_at >= NOW() - ${intervalParam}
-      )`);
-    } else if (filter === 'structures') {
-      conditions.push(`EXISTS (
-        SELECT 1 FROM map_structures st
-        JOIN map_systems sys ON sys.id = st.system_id
-        JOIN maps        m   ON m.id   = sys.map_id
-        WHERE st.created_by_user_id = u.id
-          AND ${corpSql}
-          AND st.created_at >= NOW() - ${intervalParam}
-      )`);
-    }
-  } else if (filter && !window.interval) {
-    // filter + 'all' window → at least one such activity ever
-    if (filter === 'signatures') {
-      conditions.push(`EXISTS (
-        SELECT 1 FROM user_events e
-        WHERE e.user_id = u.id AND e.event_type = 'signature'
-      )`);
-    } else if (filter === 'structures') {
-      conditions.push(`EXISTS (
-        SELECT 1 FROM map_structures st
-        JOIN map_systems sys ON sys.id = st.system_id
-        JOIN maps        m   ON m.id   = sys.map_id
-        WHERE st.created_by_user_id = u.id AND ${corpSql}
-      )`);
-    }
-    // logins + all → no extra activity predicate (user-scope still applies)
+  switch (filter) {
+    case 'signatures':     conditions.push(hasEvent(['signature'], false)); break;
+    case 'structures':     conditions.push(hasStructure); break;
+    case 'systemsAdded':   conditions.push(hasEvent(['system_add'], true)); break;
+    case 'systemsDeleted': conditions.push(hasEvent(['system_delete'], true)); break;
+    case 'new':            conditions.push(inWindow('u.created_at')); break;
+    case 'active':         conditions.push(isActive); break;
+    case 'inactive':       conditions.push(`NOT ${isActive}`); break;
   }
   const inclusionWhere = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
 
@@ -1238,6 +1423,7 @@ reportsRouter.get('/users', async (req, res) => {
       SELECT user_id, sig_type, COUNT(*)::int AS cnt
       FROM user_events
       WHERE event_type = 'signature' AND sig_type IS NOT NULL
+        AND ${inWindow('created_at')}
       GROUP BY user_id, sig_type
     ),
     corp_system_events AS (
@@ -1246,6 +1432,7 @@ reportsRouter.get('/users', async (req, res) => {
       JOIN maps m ON m.id = e.map_id
       WHERE e.event_type IN ('system_add', 'system_delete')
         AND ${corpSql}
+        AND ${inWindow('e.created_at')}
       GROUP BY e.user_id, e.event_type
     )
     SELECT
@@ -1274,7 +1461,10 @@ reportsRouter.get('/users', async (req, res) => {
         (SELECT jsonb_object_agg(sb.sig_type, sb.cnt)
          FROM sig_breakdown sb WHERE sb.user_id = u.id),
         '{}'::jsonb
-      ) AS "sigTypeCounts"
+      ) AS "sigTypeCounts",
+      -- Did anything inside the window (lifetime for 'all'), for the headline
+      -- "active" count. The same test the Active filter uses.
+      ${isActive} AS "activeInWindow"
     FROM users u
     LEFT JOIN solar_systems    lks  ON lks.id       = u.last_known_system_id
     LEFT JOIN last_corp_sig    lcs  ON lcs.user_id  = u.id
@@ -1315,6 +1505,8 @@ const SYSTEMS_CHART_SPEC: Record<string, { trunc: string; step: string; count: n
   '24h':   { trunc: 'hour',  step: '1 hour',   count: 24, label: 'HH24:00' },
   'week':  { trunc: 'day',   step: '1 day',    count: 7,  label: 'DD-MM' },
   'month': { trunc: 'day',   step: '1 day',    count: 30, label: 'DD-MM' },
+  // Weekly: 90 daily bars would be too dense to read. Labelled by week start.
+  'quarter': { trunc: 'week', step: '1 week',  count: 13, label: 'DD-MM' },
   'year':  { trunc: 'month', step: '1 month',  count: 12, label: 'MM-YYYY' },
   'all':   'all',
 };
@@ -1412,7 +1604,7 @@ adminRouter.delete('/wh-credits/excluded-regions/:regionId', async (req, res) =>
 });
 
 // GET /api/admin/reports/systems — aggregate signatures across every map
-// (personal + corp), optionally constrained to ?window=24h|week|month|year|all
+// (personal + corp), optionally constrained to ?window=24h|week|month|quarter|year|all
 // (default 'all'). The chart-series bucketing adapts to the window: hourly for 24h,
 // daily for week/month, monthly for year, monthly-from-oldest for all.
 reportsRouter.get('/systems', async (req, res) => {

@@ -35,8 +35,8 @@ export interface PruneLink   { sourceId: string; targetId: string }
  * Systems left without a route back to home (pure). Mirrors the client's
  * "Remove Systems Cut Off From Home": every remaining connection counts as a
  * link — broken ones included, since "broken" means re-scout, not gone — and
- * home, locked systems and any system a map viewer is currently sitting in are
- * always kept. No home system → nothing is ever cut off.
+ * home, locked or kept systems and any system a map viewer is currently sitting
+ * in are always kept. No home system → nothing is ever cut off.
  */
 export function cutOffSystems(
   systems: PruneSystem[],
@@ -104,7 +104,9 @@ export async function applyCollapseAction(
   if (action !== 'prune') return result;
 
   const sysRes = await client.query<PruneSystem>(
-    `SELECT id, is_home AS "isHome", locked, eve_system_id AS "eveSystemId"
+    // keep (upstream's "leave this alone" flag for the cleanup actions) spares a
+    // system from the prune exactly as locked does.
+    `SELECT id, is_home AS "isHome", (locked OR keep) AS "locked", eve_system_id AS "eveSystemId"
        FROM map_systems WHERE map_id = $1`, [mapId]);
   const linkRes = await client.query<PruneLink>(
     `SELECT source_id AS "sourceId", target_id AS "targetId" FROM map_connections WHERE map_id = $1`, [mapId]);

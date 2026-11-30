@@ -1,9 +1,10 @@
+import { useOffMapReason } from '../../hooks/useOffMapReason';
 import { useState, useEffect, useMemo, useRef, type ReactNode, type CSSProperties } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { timeAgo, jumps } from '../../i18n/format';
 import { useMapStore } from '../../store/mapStore';
-import { useAuth, formatRole, isAdminRole, featuresOf } from '../../context/AuthContext';
+import { useAuth, formatRole, isAdminRole, isAllianceAdminRole, featuresOf } from '../../context/AuthContext';
 import { useOnlineStatus } from '../../hooks/useOnlineStatus';
 import { useCharacterLocation, useCharacterLocationCheckedAt } from '../../hooks/useCharacterLocation';
 import { useSystemAlias } from '../../hooks/useSystemAlias';
@@ -25,6 +26,8 @@ import { WhTypeChartModal } from './WhTypeChartModal';
 import { KillLogPanel } from './KillLogPanel';
 import { JumpPlannerModal } from './JumpPlannerModal';
 import { FleetRoutesModal } from './FleetRoutesModal';
+import { DscanModal } from '../dscan/DscanModal';
+import { useDscanRequest } from '../../desktop/scanPaste';
 import { useProximityAlerts } from '../../hooks/useProximityAlerts';
 import { useClickOutside } from '../../hooks/useClickOutside';
 import { useUserSetting } from '../../hooks/useUserSetting';
@@ -49,11 +52,13 @@ import {
   MapPinIcon,
   NavigationArrowIcon,
   PathIcon,
+  ScanIcon,
   PlanetIcon,
   QuestionIcon,
   ShieldStarIcon,
   SignOutIcon,
   SkullIcon,
+  MegaphoneIcon,
   SlidersHorizontalIcon,
   WarningIcon,
   XCircleIcon,
@@ -62,11 +67,68 @@ import type { Icon as PhosphorIcon } from '../../icons';
 import { UpdateIndicator } from './UpdateIndicator';
 import { OrgLogos } from './OrgLogos';
 import { charPortrait, typeIcon } from '../../utils/eveImages';
+import { countPersonalMaps } from '../../utils/personalMaps';
+import { systemDisplayName } from '../../utils/systemName';
 
 interface EveStatus {
   players:    number;
   serverUp:   boolean; // 200 from status endpoint
   esiOnline:  boolean; // fetch reached ESI at all
+  nexumUp?:   boolean; // our own /api/ping answered
+  // Round trips in ms, each the median of the last few checks (see pushSample).
+  esiMs?:     number | null;
+  nexumMs?:   number | null;
+  esiSamples?:   number[];
+  nexumSamples?: number[];
+}
+
+// Latency shown is the median of the last few checks. A single reading jumps
+// around, and the first one after a quiet minute also pays for setting up the
+// connection again.
+const SAMPLES = 5;
+function pushSample(prev: number[] | undefined, ms: number | null): number[] {
+  return ms == null ? (prev ?? []) : [...(prev ?? []), Math.round(ms)].slice(-SAMPLES);
+}
+function median(xs: number[]): number | null {
+  if (xs.length === 0) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return Math.round(s[Math.floor(s.length / 2)]);
+}
+
+// Time one request. Null when it failed.
+//
+// Prefers the browser's own timing of the request: timing it ourselves also
+// counts however long the page took to get back to us, which on a busy page
+// (first load especially) can be more than the network. Same-origin requests
+// time request-sent to first byte, leaving out connection setup; ESI doesn't
+// allow that detail cross-origin, so it gets the whole fetch.
+// The body is read here because the browser only files its timing once the
+// response is complete.
+//
+// Only our own ping skips the cache. Safari turns a no-store fetch into extra
+// request headers, which makes the cross-origin ESI call need a CORS preflight;
+// ESI's status reply only lives 30s, so the minute poll never sees a stale one.
+async function timed(url: string): Promise<{ ok: boolean; body: string; ms: number } | null> {
+  const start = performance.now();
+  try {
+    const sameOrigin = url.startsWith('/');
+    const res = await fetch(url, {
+      cache: sameOrigin ? 'no-store' : 'default',
+      signal: AbortSignal.timeout(10_000),
+    });
+    const fallback = performance.now() - start;
+    const body = await res.text();
+    const abs = new URL(url, location.href).href;
+    const entry = (performance.getEntriesByName(abs, 'resource') as PerformanceResourceTiming[])
+      .filter((e) => e.startTime >= start).pop();
+    const ms = !entry ? fallback
+      : entry.responseStart > 0 && entry.requestStart > 0 ? entry.responseStart - entry.requestStart
+      : entry.duration > 0 ? entry.duration
+      : fallback;
+    return { ok: res.ok, body, ms };
+  } catch {
+    return null;
+  }
 }
 
 // Cross-tab cache: when one tab polls ESI, the result is written to localStorage
@@ -107,23 +169,29 @@ function useEveServerStatus(): EveStatus | null {
         if (!cancelled) setStatus(cached.value);
         return;
       }
-      let esiOnline = false;
       let serverUp  = false;
       let players   = 0;
-      try {
-        const res = await fetch('https://esi.evetech.net/latest/status/?datasource=tranquility', {
-          signal: AbortSignal.timeout(10_000),
-        });
-        esiOnline = true;
-        if (res.ok) {
-          const data = await res.json() as { players?: number };
+      const [esi, nexum] = await Promise.all([
+        timed('https://esi.evetech.net/latest/status/?datasource=tranquility'),
+        timed('/api/ping'),
+      ]);
+      const esiOnline = esi != null;
+      if (esi?.ok) {
+        try {
+          const data = JSON.parse(esi.body) as { players?: number };
           serverUp = true;
           players  = data.players ?? 0;
-        }
-      } catch {
-        // esiOnline stays false
+        } catch { /* garbled body: TQ state unknown, ESI still answered */ }
       }
-      const value: EveStatus = { players, serverUp, esiOnline };
+      const nexumUp = nexum != null && nexum.ok;
+      const esiSamples   = pushSample(cached?.value.esiSamples, esi?.ms ?? null);
+      const nexumSamples = pushSample(cached?.value.nexumSamples, nexumUp ? nexum.ms : null);
+      const value: EveStatus = {
+        players, serverUp, esiOnline, nexumUp,
+        esiMs: esiOnline ? median(esiSamples) : null,
+        nexumMs: nexumUp ? median(nexumSamples) : null,
+        esiSamples, nexumSamples,
+      };
       writeCache(value);
       if (!cancelled) setStatus(value);
     }
@@ -149,6 +217,11 @@ function useEveServerStatus(): EveStatus | null {
   }, []);
 
   return status;
+}
+
+// "ESI: Online · 84 ms" -- the round trip from this browser, when we have one.
+function withLatency(t: TFunction, status: string, ms: number | null | undefined): string {
+  return ms == null ? status : `${status} · ${t('toolbar.latency', { ms })}`;
 }
 
 // Build the tooltip for the online-status dot. When ESI reports online we
@@ -263,7 +336,7 @@ export function Toolbar() {
   // them (sharedWithMe) has a different owner and doesn't count server-side, so
   // exclude it here too — otherwise received shares wrongly eat into the cap and
   // disable "+ New Map" / "Copy".
-  const atMapLimit      = maps.filter((m) => !m.isCorpMap && !m.isAllianceMap && !m.sharedWithMe).length >= maxMaps;
+  const atMapLimit      = countPersonalMaps(maps) >= maxMaps;
   const atCorpMapLimit  = corpMapCount >= maxCorpMaps;
   const { user, logout } = useAuth();
   const features = featuresOf(user);
@@ -285,6 +358,17 @@ export function Toolbar() {
   // A map shared with this character specifically (not via corp/alliance) can be
   // dropped from their own list — gates the "Leave shared map" action below.
   const activeCanLeave = !!maps.find((m) => m.id === activeMapId)?.canLeaveShare;
+  // Who may delete the active map, the same rules as the server: your own solo
+  // maps whatever your role (anyone can make one), corp maps admins only,
+  // alliance maps alliance admins only. It used to need full or admin for
+  // everything, so pilots with lower roles could make solo maps but never
+  // delete them.
+  const activeMap = maps.find((m) => m.id === activeMapId);
+  const activeCanDelete = !!activeMap && !activeMap.sharedWithMe && (
+    activeMap.isAllianceMap ? (!!user && user.allianceMode && isAllianceAdminRole(user.role))
+      : activeMap.isCorpMap ? (!!user && isAdminRole(user.role))
+        : true
+  );
   // Leaving an org-shared map records an opt-out server-side rather than
   // deleting the grant (which belongs to the whole corp). The map keeps coming
   // back in the payload flagged hiddenByMe, which is what lets the switcher
@@ -343,6 +427,8 @@ export function Toolbar() {
   // Display-only: show the per-map alias when this system has one (real name
   // still drives centring via shownSystemEveId).
   const shownSystemDisplay = aliasName(shownSystem);
+  // Why your system isn't on this map, for the tooltip (the map shows it too).
+  const offMap = useOffMapReason();
   const eveStatus = useEveServerStatus();
   const [showMaps, setShowMaps]   = useState(false);
   const [showStats, setShowStats] = useState(false);
@@ -354,6 +440,11 @@ export function Toolbar() {
   const [showKillLog, setShowKillLog] = useState(false);
   const [showJumpPlanner, setShowJumpPlanner] = useState(false);
   const [showFleetRoutes, setShowFleetRoutes] = useState(false);
+  const [showDscan, setShowDscan] = useState(false);
+  // A d-scan copied in EVE (desktop app) opens the analyser with it filled in;
+  // a newer copy replaces it (the key remounts the modal).
+  const dscanReq = useDscanRequest();
+  const closeDscan = () => { setShowDscan(false); dscanReq.clear(); };
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [leaveConfirm, setLeaveConfirm] = useState(false);
   const mapSwitcherRef = useRef<HTMLDivElement>(null);
@@ -402,16 +493,41 @@ export function Toolbar() {
           nearestThreat.kind === 'incursion'   ? { label: t('toolbar.proximity.incursion'),  Icon: WarningIcon } :
           nearestThreat.kind === 'insurgency'  ? { label: t('toolbar.proximity.insurgency'), Icon: SkullIcon } :
           nearestThreat.kind === 'hostile-sov' ? { label: t('toolbar.proximity.hostileSov'), Icon: XCircleIcon } :
+          nearestThreat.kind === 'intel'       ? { label: t('toolbar.proximity.intel'),      Icon: MegaphoneIcon } :
           { label: t('toolbar.proximity.threat'), Icon: QuestionIcon };
-        return (
-          <span
-            className="toolbar__proximity toolbar__proximity--alert tooltip-right"
-            data-tooltip={t('toolbar.proximity.closest', { label: label.toLowerCase() })}
-          >
+        const content = (
+          <>
             <span className="toolbar__proximity-icon"><Icon size={14} weight="bold" /></span>
             <span className="toolbar__proximity-text">
               {nearestThreat.jumps === 0 ? 'IN' : jumps(t, nearestThreat.jumps)} - {label}
             </span>
+          </>
+        );
+        // The threat's system on the open map: click to centre on it and
+        // select it. Otherwise just the warning.
+        const node = mapSystems.find((s) => s.eveSystemId === nearestThreat.systemId);
+        return node ? (
+          <button
+            type="button"
+            className="toolbar__proximity toolbar__proximity--alert toolbar__proximity--clickable tooltip-right"
+            data-tooltip={t('toolbar.centerOnSystem', { system: systemDisplayName(node) })}
+            // Own the pointer so a click that moves a little isn't read as a
+            // reorder of the toolbar item (which swallows the click). The grip
+            // still drags it.
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              useMapStore.getState().selectSystem(node.id);
+              requestCenterOnEveSystem(nearestThreat.systemId);
+            }}
+          >
+            {content}
+          </button>
+        ) : (
+          <span
+            className="toolbar__proximity toolbar__proximity--alert tooltip-right"
+            data-tooltip={t('toolbar.proximity.closest', { label: label.toLowerCase() })}
+          >
+            {content}
           </span>
         );
       })()
@@ -535,7 +651,7 @@ export function Toolbar() {
                   </button>
                 </span>
               )}
-              {canManageMaps && maps.length > 1 && !maps.find((m) => m.id === activeMapId)?.sharedWithMe && (
+              {activeCanDelete && maps.length > 1 && (
                 <button className="map-dropdown__item map-dropdown__item--danger" onClick={() => { setShowMaps(false); setDeleteConfirm(true); }}>
                   {t('toolbar.deleteThisMap')}
                 </button>
@@ -665,6 +781,15 @@ export function Toolbar() {
           <span>{t('fleetRoutes.title')}</span>
         </button>
 
+        <button
+          className="toolbar__toggle toolbar__toggle--icon toolbar__toggle--prominent"
+          onClick={() => setShowDscan(true)}
+          data-tooltip={t('dscan.title')}
+          aria-label={t('dscan.title')}
+        >
+          <ScanIcon size={18} weight="regular" />
+        </button>
+
         {/* An admin assigned extra ESI scopes to this character that its token
             does not carry yet: one click re-authorises with them. */}
         {!!user?.missingExtras?.length && (
@@ -702,16 +827,18 @@ export function Toolbar() {
 
     server: (
       <div className="toolbar__server-status">
-        <div className="toolbar__server-row">
+        <div
+          className="toolbar__server-row"
+          data-tooltip={
+            eveStatus == null ? t('toolbar.checking') :
+            eveStatus.serverUp ? t('toolbar.tqOnline') : t('toolbar.tqOffline')
+          }
+        >
           <span
             className={`toolbar__status-dot${
               eveStatus == null ? '' :
               eveStatus.serverUp ? ' toolbar__status-dot--on' : ' toolbar__status-dot--off'
             }`}
-            data-tooltip={
-              eveStatus == null ? t('toolbar.checking') :
-              eveStatus.serverUp ? t('toolbar.tqOnline') : t('toolbar.tqOffline')
-            }
           />
           <span className="toolbar__server-label">TQ</span>
           {eveStatus?.serverUp && (
@@ -720,18 +847,35 @@ export function Toolbar() {
             </span>
           )}
         </div>
-        <div className="toolbar__server-row">
+        <div
+          className="toolbar__server-row"
+          data-tooltip={
+            eveStatus == null ? t('toolbar.checking') :
+            eveStatus.esiOnline ? withLatency(t, t('toolbar.esiOnline'), eveStatus.esiMs) : t('toolbar.esiOffline')
+          }
+        >
           <span
             className={`toolbar__status-dot${
               eveStatus == null ? '' :
               eveStatus.esiOnline ? ' toolbar__status-dot--on' : ' toolbar__status-dot--off'
             }`}
-            data-tooltip={
-              eveStatus == null ? t('toolbar.checking') :
-              eveStatus.esiOnline ? t('toolbar.esiOnline') : t('toolbar.esiOffline')
-            }
           />
           <span className="toolbar__server-label">ESI</span>
+        </div>
+        <div
+          className="toolbar__server-row"
+          data-tooltip={
+            eveStatus?.nexumUp == null ? t('toolbar.checking') :
+            eveStatus.nexumUp ? withLatency(t, t('toolbar.nexumOnline'), eveStatus.nexumMs) : t('toolbar.nexumOffline')
+          }
+        >
+          <span
+            className={`toolbar__status-dot${
+              eveStatus?.nexumUp == null ? '' :
+              eveStatus.nexumUp ? ' toolbar__status-dot--on' : ' toolbar__status-dot--off'
+            }`}
+          />
+          <span className="toolbar__server-label">Nexum</span>
         </div>
       </div>
     ),
@@ -790,7 +934,9 @@ export function Toolbar() {
             ) : (
               <span
                 className="toolbar__char-system"
-                data-tooltip={shownSystemIsLast ? t('toolbar.lastKnownSystem') : t('toolbar.currentSystem')}
+                data-tooltip={shownSystemIsLast ? t('toolbar.lastKnownSystem')
+                  : offMap ? `${t('offMap.title', { system: offMap.system.name })} ${t(`offMap.${offMap.reason}`)}`
+                  : t('toolbar.currentSystem')}
               >
                 <MapPinIcon size={11} weight="fill" />
                 {shownSystemDisplay}
@@ -920,6 +1066,9 @@ export function Toolbar() {
     {showKillLog && <KillLogPanel onClose={() => setShowKillLog(false)} />}
     {showJumpPlanner && <JumpPlannerModal onClose={() => setShowJumpPlanner(false)} />}
     {showFleetRoutes && <FleetRoutesModal onClose={() => setShowFleetRoutes(false)} />}
+    {(showDscan || dscanReq.text !== null) && (
+      <DscanModal key={dscanReq.seq} onClose={closeDscan} initialText={dscanReq.text ?? undefined} />
+    )}
     {deleteConfirm && (
       <ConfirmModal
         message={t('toolbar.deleteMapConfirm', { name: mapName })}

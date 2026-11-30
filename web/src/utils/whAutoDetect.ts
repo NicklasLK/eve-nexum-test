@@ -20,6 +20,15 @@ import { pendingWhState, lifePatch } from './whState';
  * detect "this sig used to back this connection" so we don't accidentally
  * clear a value the user typed manually.
  */
+// Slack for the scan and the jump landing in the same moment, and for clocks.
+const SCAN_BEFORE_LINK_SLACK_MS = 2 * 60_000;
+
+function scannedBefore(sig: Signature, conn: MapConnection): boolean {
+  const sigAt = Date.parse(sig.createdAt ?? '');
+  const connAt = Date.parse(conn.createdAt ?? '');
+  return Number.isFinite(sigAt) && Number.isFinite(connAt) && sigAt <= connAt + SCAN_BEFORE_LINK_SLACK_MS;
+}
+
 export function reevaluateConnectionsForSystem(
   systemId: string,
   allSigs:  Signature[],
@@ -87,13 +96,67 @@ export function reevaluateConnectionsForSystem(
       conn.type && conn.type.toUpperCase() === oldType
     );
 
+    const endField = conn.sourceId === systemId ? 'sourceSignatureId' : 'targetSignatureId';
+
+    // A deleted sig that was tied to THIS link specifically -- linked as its
+    // backing signature, or pinned to the connected system by name -- was the
+    // hole, whatever its type says. The type test in oldBackedThis misses the
+    // K162 end: a link labelled with the code on the far side is backed here
+    // by a K162, which never equals the label, so deleting it did nothing.
+    // (eve-scout copies hit this every time: the code goes on one end only.)
+    //
+    // And only another sig tied to the link just as tightly keeps it alive. A
+    // sig that merely leads to the same CLASS is a different hole -- Thera has
+    // dozens of "HS" exits -- and must not stand in for the one deleted.
+    //
+    // Pinned by name is enough without a type: a hole jumped before it was
+    // scanned (or whose code nobody typed in) leads to the system it names
+    // just the same, and its vanishing from a re-scan should cut the link.
+    if (breakOnOrphan && !conn.broken && oldSig) {
+      const linkedOld = conn[endField] === oldSig.id;
+      const pinnedOld = !!(on && oldLeads === on);
+      if (linkedOld || pinnedOld) {
+        const tied = !!on && allSigs.some((s) =>
+          s.id !== oldSig.id && (s.whLeadsTo ?? '').toUpperCase() === on);
+        if (!tied) { updateConnection(conn.id, { broken: true }); continue; }
+      }
+    }
+
+    // Still tied to a sig here: its backing signature, or one pinned to the
+    // connected system by name. A sig that only matches the CLASS is a
+    // different hole -- an overwrite paste brings today's H296 -> C5 in as it
+    // removes yesterday's -- so it can fill in a type but can't keep a link
+    // alive or bring a severed one back.
+    const tiedNow = backing.some((s) =>
+      s.id === conn[endField] || (!!on && (s.whLeadsTo ?? '').toUpperCase() === on));
+
+    if (breakOnOrphan && !conn.broken && oldBackedThis && !tiedNow) {
+      updateConnection(conn.id, { broken: true });
+      continue;
+    }
+
+    // The deleted sig led to the other end's class and nothing here leads
+    // there any more. A link jumped before its hole was scanned never gets
+    // tied to the sig (a class match found later isn't trusted as the backing
+    // one) or typed from it, so the tests above passed it by: the hole to Paala
+    // vanished from a re-scan and its link stayed live. With no sig left that
+    // could be that hole, it has gone. Only untyped links: a typed one is
+    // handled above by its type.
+    if (breakOnOrphan && !conn.broken && oldSig && !conn.type && conn[endField] == null &&
+        (oldSig.sigType === 'wormhole' || !!oldType) &&
+        (oldLeads === oc || oldLeads === on) && backing.length === 0 &&
+        !allSigs.some((s) => s.id !== oldSig.id && (s.whLeadsTo ?? '').toUpperCase() === oc)) {
+      updateConnection(conn.id, { broken: true });
+      continue;
+    }
+
     const patch: Partial<Omit<MapConnection, 'id'>> = {};
 
     if (best) {
       if (conn.broken) {
-        // A sig backs this link again (e.g. it reappeared in a re-scan) —
+        // A sig tied to this link is back (e.g. it reappeared in a re-scan) —
         // un-quarantine it and restore the type.
-        patch.broken = false; patch.type = best;
+        if (tiedNow) { patch.broken = false; patch.type = best; }
       } else if (conn.type === null || (conn.type.toUpperCase() === 'K162' && best !== 'K162')) {
         // Empty, or a K162 placeholder being upgraded to a real code.
         patch.type = best;
@@ -110,14 +173,21 @@ export function reevaluateConnectionsForSystem(
       // system, or the sole backing hole on this end — and never overriding a
       // manual link. (A K162 twin pinned to the same system alongside the real
       // code is fine: the real code wins as the single non-K162 pinned hole.)
-      const endField = conn.sourceId === systemId ? 'sourceSignatureId' : 'targetSignatureId';
-      if (!conn[endField]) {
+      // Not on a severed link: a class match picked here would tie it and
+      // bring it straight back.
+      if (!conn[endField] && !conn.broken) {
         const pinned = backing.filter((s) => (s.whLeadsTo ?? '').toUpperCase() === on);
         const pinnedReal = pinned.filter((s) => (s.whType ?? '').toUpperCase() !== 'K162');
+        // A sig that only matches the CLASS is only a fair guess when it was
+        // scanned before the link existed: scan, then jump. One that turns up
+        // later is a new hole -- an overwrite paste's H296 -> C5 replacing
+        // yesterday's -- and linking it would tie the old link to it, so the
+        // link could never be scissored.
+        const classOnly = pinned.length === 0 && backing.length === 1 ? backing[0] : undefined;
         const linkSig =
           pinnedReal.length === 1 ? pinnedReal[0] :
           pinned.length === 1     ? pinned[0]     :
-          pinned.length === 0 && backing.length === 1 ? backing[0] :
+          classOnly && scannedBefore(classOnly, conn) ? classOnly :
           undefined; // several plausible holes — ambiguous, leave it to the user
         if (linkSig) {
           patch[endField] = linkSig.id;
@@ -129,6 +199,9 @@ export function reevaluateConnectionsForSystem(
           const staged = pendingWhState(linkSig);
           if (staged) {
             if (staged.massStatus && !conn.massStatus) patch.massStatus = staged.massStatus;
+            // A connection always has a size (large until known), so a size
+            // seen at the hole wins: it was read off the hole itself.
+            if (staged.whSize) patch.size = staged.whSize;
             // Life is an expiry with the bucket derived from it, so hand the
             // staged EOL over as an expiry — copying the bucket alone would be
             // recomputed away seconds later.

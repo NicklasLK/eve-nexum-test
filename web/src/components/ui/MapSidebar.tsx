@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Trans, useTranslation } from "react-i18next";
 import { TripwireImportModal } from "./TripwireImportModal";
+import { ImportSystemsModal } from "./ImportSystemsModal";
 import type { TFunction } from "i18next";
 import {
   useNotificationPermission,
@@ -13,6 +14,7 @@ import { useAuth, isAdminRole, isAllianceAdminRole, featuresOf, type Role } from
 import { api } from "../../api/client";
 import { toast } from '../../utils/toastStore';
 import { Select } from "./Select";
+import { ROUTE_DANGER_WEIGHT_KEY, DANGER_WEIGHT_DEFAULT, cleanDangerWeight } from "../../hooks/useRoute";
 import { useProximityThreshold } from "../../hooks/useProximityAlerts";
 import { useStaleThreshold } from "../../hooks/useStaleThreshold";
 import {
@@ -21,15 +23,22 @@ import {
 } from "../../hooks/useMinimapPosition";
 import type { Density } from '../../utils/density';
 import { useUserSetting } from "../../hooks/useUserSetting";
-import { normalizePlacement } from "../../hooks/useLocationTracking";
-import { NOTIFY, notifyDefault, previewAlertVolume, ALERT_VOLUME_KEY, ALERT_VOLUME_DEFAULT, EXITS_MIN_SECURITY_KEY, EXITS_MIN_SECURITY_DEFAULT, EXITS_MIN_SECURITY_OFF } from "../../utils/notificationPrefs";
+import { normalizePlacement, normalizePlacementPattern, PLACEMENT_PATTERN_KEY } from "../../hooks/useLocationTracking";
+import { NOTIFY, notifyDefault, previewAlertVolume, INTEL_SOUND_NAME_KEY, SOUNDS_ON_KEY, ALERT_VOLUME_KEY, ALERT_VOLUME_DEFAULT, EXITS_MIN_SECURITY_KEY, EXITS_MIN_SECURITY_DEFAULT, EXITS_MIN_SECURITY_OFF, KILLS_FILTER_KEY, KILLS_FILTER_DEFAULT, type KillsFilter } from "../../utils/notificationPrefs";
 import { useResettableState } from "../../hooks/useResettableState";
-import { DEFAULT_BOOKMARK_FORMAT, BOOKMARK_TOKENS, DEFAULT_SITE_BOOKMARK_FORMAT, SITE_BOOKMARK_TOKENS } from "../../utils/signatureBookmark";
-import { toPng } from "html-to-image";
+import { DEFAULT_BOOKMARK_FORMAT, BOOKMARK_TOKENS, DEFAULT_SITE_BOOKMARK_FORMAT, SITE_BOOKMARK_TOKENS, K162_BOOKMARK_FORMAT_KEY } from "../../utils/signatureBookmark";
+import { COPY_BOOKMARK_ON_JUMP } from "../../hooks/whJumpConfirm";
+import { toBlob } from "html-to-image";
+import { saveFile } from "../../utils/saveFile";
 import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { JumpRangePane } from "./JumpRangePane";
 import { AnnouncerSection } from "./AnnouncerSection";
+import { isDesktop } from "../../desktop/bridge";
+import { INTEL_SOUNDS, DEFAULT_INTEL_SOUND, playIntelSound } from "../../desktop/intelSounds";
 import { MapSharesSection } from "./MapSharesSection";
+import { MapAuditModal } from "./MapAuditModal";
+import { WAYPOINT_SEND_TO_KEY, type WaypointSendTo } from "../../api/waypoint";
+import { useAccountLocations } from "../../hooks/useAccountLocations";
 import { MergeMapModal } from "./MergeMapModal";
 import { AddRegionModal } from "./AddRegionModal";
 import { CustomIntelBlock } from "./CustomIntelBlock";
@@ -38,6 +47,19 @@ import { PatchNotesModal } from "./PatchNotesModal";
 import { ContentFilterBlock } from "./ContentFilterBlock";
 import { useIsMapOwner } from "../../hooks/useIsMapOwner";
 import type { CollapseAction, WormholeMap } from "../../types";
+import { countPersonalMaps } from '../../utils/personalMaps';
+import { useEscapeClose } from '../../hooks/useEscapeClose';
+import { LINK_SIG_IDS_KEY, CONN_INFO_KEY, type ConnInfoMode } from '../../utils/linkSigIds';
+import { RouteAvoidList } from './RouteAvoidList';
+import { CONFIRM_KEY_DELETE_KEY } from '../../utils/confirmPref';
+import {
+  MAP_BG_COLOR_KEY, MAP_BG_COLOR_DEFAULT, MAP_BG_THEME, GRID_COLOR_KEY, GRID_COLOR_AUTO, SHOW_GRID_KEY,
+  BG_FITS, useMapBgImage, setBgImage, clearBgImage, setBgFit, setBgDim, BgImageError, type BgFit,
+  useOrgBackgrounds, shownBackground, BG_CHOICE_KEY, BG_CHOICE_DEFAULT,
+} from '../../utils/mapBackground';
+import { resolveColorHex } from '../../utils/cssVar';
+import { ThemePicker } from './ThemePicker';
+import { HOME_COLOR_KEY, HOME_COLOR_DEFAULT, HERE_COLOR_KEY, HERE_COLOR_DEFAULT, HERE_PULSE_KEY, HERE_PULSE_DEFAULT, HERE_PULSES, normalisePulse, safeColor, HOME_SHAPE_KEY, HOME_SHAPE_DEFAULT, HOME_SHAPES, normaliseHomeShape } from '../../utils/mapMarkers';
 
 // Single labelled checkbox row backed by useUserSetting so the on/off
 // state syncs cross-device via users.ui_settings. Used by the Activity
@@ -157,6 +179,7 @@ type SectionId =
   | "fleet"
   | "share"
   | "shareGrants"
+  | "auditLog"
   | "mergeMaps"
   | "staleFade"
   | "export"
@@ -641,7 +664,48 @@ function MapBookmarkSection({ sectionProps }: { sectionProps: { isOpen: boolean;
   return (
     <CollapsibleSection title={t("mapSidebar.sections.bookmarks")} {...sectionProps}>
       <MapBookmarkFormat />
+      <MapChainNumbering />
     </CollapsibleSection>
+  );
+}
+
+// Chain numbers ("L+1", utils/chainNumber.ts): a map setting, since the
+// numbers go into bookmarks the whole corp shares. Same people as the formats.
+function MapChainNumbering() {
+  const { t } = useTranslation();
+  const map = useMapStore((s) => s.map);
+  const on = !!map.chainNumbering;
+  const [saving, setSaving] = useState(false);
+
+  function setInStore(v: boolean) {
+    useMapStore.setState((s) => ({
+      map: { ...s.map, chainNumbering: v },
+      maps: s.maps.map((m) => (m.id === map.id ? { ...m, chainNumbering: v } : m)),
+    }));
+  }
+
+  async function toggle(next: boolean) {
+    setSaving(true);
+    setInStore(next);
+    try {
+      await api(`/api/maps/${map.id}`, { method: "PATCH", body: JSON.stringify({ chainNumbering: next }) });
+    } catch (e) {
+      setInStore(!next);
+      toast.error(e instanceof Error ? e.message : t("mapSidebar.updateSettingFailed"));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <>
+      <label className="map-sidebar__row map-sidebar__toggle-row">
+        <span className="map-sidebar__label">{t("chainNumber.toggle")}</span>
+        <input type="checkbox" className="map-sidebar__toggle-input" checked={on} disabled={saving}
+          onChange={(e) => void toggle(e.target.checked)} />
+      </label>
+      <div className="map-sidebar__hint">{t("chainNumber.hint")}</div>
+    </>
   );
 }
 
@@ -881,7 +945,7 @@ export function MapSidebar() {
   // toolbar, with the rest of the pilot's controls.
   const settingsOpen = useMapStore((s) => s.mapSettingsOpen);
   const setSettingsOpen = useMapStore((s) => s.setMapSettingsOpen);
-  const [settingsTab, setSettingsTab] = useState<"display" | "signatures" | "shortcuts">("display");
+  const [settingsTab, setSettingsTab] = useState<"display" | "appearance" | "signatures" | "shortcuts">("display");
   const [patchNotesOpen, setPatchNotesOpen] = useState(false);
   const notifPermission = useNotificationPermission();
   const { user } = useAuth();
@@ -894,6 +958,16 @@ export function MapSidebar() {
   // admin for org maps). Hide the section for anyone else so it never suggests
   // an action the server would reject.
   const canManageShareGrants = canShareThisMap(user, isCorpMap, isAllianceMap, isMapOwner);
+  // The audit log answers to the same people as sharing (requireMapAdmin on
+  // the server): the owner, or the corp/alliance admins of an org map.
+  const canViewAudit = canManageShareGrants;
+  const auditMapId = useMapStore((s) => s.map.id);
+  const auditMapName = useMapStore((s) => s.map.name);
+  const [auditOpen, setAuditOpen] = useState(false);
+  // Sending a destination to several characters only means anything with
+  // more than one on the account.
+  const hasAlts = useAccountLocations().byChar.size > 0;
+  const [waypointSendTo, setWaypointSendTo] = useUserSetting<WaypointSendTo>(WAYPOINT_SEND_TO_KEY, "me");
   // The map-management buttons (optimize / spread / JSON / PNG / stale fade)
   // are hidden only when a readonly user is looking at a corp map. On their
   // own personal map a readonly user still owns the layout and can use the
@@ -916,8 +990,8 @@ export function MapSidebar() {
       return;
     }
     try {
-      const dataUrl = await toPng(target, {
-        backgroundColor: "#08101a",
+      const blob = await toBlob(target, {
+        backgroundColor: resolveColorHex(safeColor(mapBgColor, MAP_BG_THEME), '#0b0e16'),
         pixelRatio: 2,
         filter: (node) => {
           // Skip ReactFlow's own controls / minimap / attribution from the export
@@ -930,12 +1004,10 @@ export function MapSidebar() {
           );
         },
       });
-      const link = document.createElement("a");
+      if (!blob) throw new Error("empty image");
       const { map } = useMapStore.getState();
       const safeName = (map.name || "map").replace(/[^a-z0-9]/gi, "_");
-      link.download = `nexum_${safeName}_${new Date().toISOString().split("T")[0]}.png`;
-      link.href = dataUrl;
-      link.click();
+      await saveFile(`nexum_${safeName}_${new Date().toISOString().split("T")[0]}.png`, blob);
     } catch (err) {
       toast.error(
         t("mapSidebar.exportFailed", { error: err instanceof Error ? err.message : String(err) }),
@@ -947,19 +1019,46 @@ export function MapSidebar() {
   const maxMaps = useMapStore((s) => s.maxMaps);
   const snapToGrid = useMapStore((s) => s.snapToGrid);
   const setSnapToGrid = useMapStore((s) => s.setSnapToGrid);
+  const [snapGridStyle, setSnapGridStyle] = useUserSetting<"lines" | "dots">("nexum.snapGridStyle", "lines");
   const compactMode = useMapStore((s) => s.compactMode);
   const panelSideBySide = useMapStore((s) => s.panelSideBySide);
   const [exitsMinSec, setExitsMinSec] = useUserSetting<number>(EXITS_MIN_SECURITY_KEY, EXITS_MIN_SECURITY_DEFAULT);
+  const [killsFilter, setKillsFilter] = useUserSetting<KillsFilter>(KILLS_FILTER_KEY, KILLS_FILTER_DEFAULT);
   const [alertVolume, setAlertVolume] = useUserSetting<number>(ALERT_VOLUME_KEY, ALERT_VOLUME_DEFAULT);
+  const [soundsOn, setSoundsOn] = useUserSetting<boolean>(SOUNDS_ON_KEY, true);
+  // Intel's sound (desktop app): which one, set here with the other alerts.
+  const [intelSoundName, setIntelSoundName] = useUserSetting<string>(INTEL_SOUND_NAME_KEY, DEFAULT_INTEL_SOUND);
   const setPanelSideBySide = useMapStore((s) => s.setPanelSideBySide);
   const setCompactMode = useMapStore((s) => s.setCompactMode);
   const showMinimap = useMapStore((s) => s.showMinimap);
   const setShowMinimap = useMapStore((s) => s.setShowMinimap);
   const [minimapPosition, setMinimapPosition] = useMinimapPosition();
   const [placement, setPlacement] = useUserSetting<string>("nexum.map.placement", "east");
+  const [placementPattern, setPlacementPattern] = useUserSetting<string>(PLACEMENT_PATTERN_KEY, "clockwise");
   const [colorVision, setColorVision] = useUserSetting<string>("nexum.a11y.colorVision", "off");
+  const [homeColor, setHomeColor] = useUserSetting<string>(HOME_COLOR_KEY, HOME_COLOR_DEFAULT);
+  const [hereColor, setHereColor] = useUserSetting<string>(HERE_COLOR_KEY, HERE_COLOR_DEFAULT);
+  const [mapBgColor, setMapBgColor] = useUserSetting<string>(MAP_BG_COLOR_KEY, MAP_BG_COLOR_DEFAULT);
+  const [gridColor, setGridColor] = useUserSetting<string>(GRID_COLOR_KEY, "");
+  const [showGrid, setShowGrid] = useUserSetting<boolean>(SHOW_GRID_KEY, true);
+  const bgImage = useMapBgImage();
+  const orgBackgrounds = useOrgBackgrounds();
+  const [bgChoice, setBgChoice] = useUserSetting<string>(BG_CHOICE_KEY, BG_CHOICE_DEFAULT);
+  const anyBgShown = !!shownBackground(bgImage.url, bgChoice, orgBackgrounds.backgrounds);
+  const orgBgName = (b: { name: string }, i: number) => b.name || t("mapSidebar.orgBgUnnamed", { n: i + 1 });
+  const orgDefaultBg = orgBackgrounds.backgrounds.findIndex((b) => b.isDefault);
+  const bgFileRef = useRef<HTMLInputElement>(null);
+  const pickBgImage = (file: File | undefined) => {
+    if (!file) return;
+    setBgImage(file).catch((err: unknown) => {
+      toast.error(t(err instanceof BgImageError && err.reason === "tooBig" ? "mapSidebar.bgImageTooBig" : "mapSidebar.bgImageFailed"));
+    });
+  };
+  const [homeShape, setHomeShape] = useUserSetting<string>(HOME_SHAPE_KEY, HOME_SHAPE_DEFAULT);
+  const [herePulse, setHerePulse] = useUserSetting<string>(HERE_PULSE_KEY, HERE_PULSE_DEFAULT);
   const [sigBookmarkFmt, setSigBookmarkFmt] = useUserSetting<string>("nexum.sig.bookmarkFormat", DEFAULT_BOOKMARK_FORMAT);
   const [siteBookmarkFmt, setSiteBookmarkFmt] = useUserSetting<string>("nexum.sig.siteBookmarkFormat", DEFAULT_SITE_BOOKMARK_FORMAT);
+  const [k162BookmarkFmt, setK162BookmarkFmt] = useUserSetting<string>(K162_BOOKMARK_FORMAT_KEY, "");
   const uniformSize = useMapStore((s) => s.uniformSize);
   const setUniformSize = useMapStore((s) => s.setUniformSize);
   const showStatics = useMapStore((s) => s.showStatics);
@@ -970,12 +1069,17 @@ export function MapSidebar() {
   const setEasyConnect = useMapStore((s) => s.setEasyConnect);
   const mapOptionsOpen = useMapStore((s) => s.mapOptionsOpen);
   const setMapOptionsOpen = useMapStore((s) => s.setMapOptionsOpen);
+  // Settings registers last, so with both open Escape closes the dialog first.
+  useEscapeClose(() => setMapOptionsOpen(false), mapOptionsOpen);
+  useEscapeClose(() => setSettingsOpen(false), settingsOpen);
   const edgeStyle = useMapStore((s) => s.edgeStyle);
   const setEdgeStyle = useMapStore((s) => s.setEdgeStyle);
   const connectionThickness = useMapStore((s) => s.connectionThickness);
+  const [connInfo, setConnInfo] = useUserSetting<ConnInfoMode>(CONN_INFO_KEY, "full");
   const setConnectionThickness = useMapStore((s) => s.setConnectionThickness);
   const routeMode = useMapStore((s) => s.routeMode);
   const setRouteMode = useMapStore((s) => s.setRouteMode);
+  const [dangerWeight, setDangerWeight] = useUserSetting<number>(ROUTE_DANGER_WEIGHT_KEY, DANGER_WEIGHT_DEFAULT);
   const uiZoom = useMapStore((s) => s.uiZoom);
   const [density, setDensity] = useUserSetting<Density>('nexum.ui.density', 'comfortable');
   const setUiZoom = useMapStore((s) => s.setUiZoom);
@@ -1051,40 +1155,57 @@ export function MapSidebar() {
   // only maps the user owns (not corp/alliance maps or ones merely shared with
   // them). Matches the server's quota (owner_id, corp/alliance NULL). Counting
   // every visible map wrongly disabled Import for corp/alliance members/admins.
-  const atMapLimit = maps.filter((m) => !m.isCorpMap && !m.isAllianceMap && !m.sharedWithMe).length >= maxMaps;
+  const atMapLimit = countPersonalMaps(maps) >= maxMaps;
 
 
-  function handleExport() {
+  // A full backup from the server: systems, connections with their clocks and
+  // flags, signatures, anomalies and structures. (The old export was the
+  // browser's copy of the map, which left the scan data behind and carried the
+  // share-link token.)
+  async function handleExport() {
     const { map } = useMapStore.getState();
-    const json = JSON.stringify(map, null, 2);
-    const blob = new Blob([json], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${map.name.replace(/[^a-z0-9]/gi, "_")}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    try {
+      const backup = await api<unknown>(`/api/maps/${map.id}/export`);
+      const blob = new Blob([JSON.stringify(backup)], { type: "application/json" });
+      await saveFile(`${map.name.replace(/[^a-z0-9]/gi, "_")}.json`, blob);
+    } catch (err) {
+      toast.error(t("mapSidebar.exportFailed", { error: err instanceof Error ? err.message : String(err) }));
+    }
   }
 
   async function handleImport(file: File) {
-    let parsed: WormholeMap;
+    let parsed: Partial<WormholeMap> & Record<string, unknown>;
     try {
-      parsed = JSON.parse(await file.text()) as WormholeMap;
+      parsed = JSON.parse(await file.text()) as Partial<WormholeMap> & Record<string, unknown>;
     } catch {
       toast.error(t("mapSidebar.invalidJson"));
       return;
     }
-    if (!parsed.systems || !parsed.connections) {
+    if (!parsed || !Array.isArray(parsed.systems) || !Array.isArray(parsed.connections)) {
       toast.error(t("mapSidebar.notNexumMap"));
       return;
     }
     try {
+      // Only the map's contents. An older export is the raw map state, which
+      // also carries its scope (isCorpMap...) and share token -- none of that
+      // should ride along into a new personal map. Settings sit on the map
+      // itself in those files.
+      const settings = parsed.settings ?? {
+        lazyRemoveWormholes: parsed.lazyRemoveWormholes,
+        collapseGraceHours:  parsed.collapseGraceHours,
+        bookmarkFormat:      parsed.bookmarkFormat,
+        siteBookmarkFormat:  parsed.siteBookmarkFormat,
+      };
       const { id } = await api<{ id: string }>("/api/maps/import", {
         method: "POST",
         body: JSON.stringify({
           name: parsed.name,
+          settings,
           systems: parsed.systems,
           connections: parsed.connections,
+          signatures: parsed.signatures,
+          anomalies: parsed.anomalies,
+          structures: parsed.structures,
         }),
       });
       await useMapStore.getState().loadMaps();
@@ -1106,6 +1227,8 @@ export function MapSidebar() {
   // Wanderer export this carries signatures and each hole's mass/life, so a
   // chain arrives with its scan data rather than just its shape.
   const [tripwireOpen, setTripwireOpen] = useState(false);
+  // Import systems into THIS map (also on the map's right-click menu).
+  const [importSystemsOpen, setImportSystemsOpen] = useState(false);
   async function handleImportTripwire(raw: string) {
     let parsed: { signatures?: unknown; wormholes?: unknown; notes?: unknown; origin?: unknown };
     try {
@@ -1300,6 +1423,10 @@ export function MapSidebar() {
             label={t("mapSidebar.invertZoom")}
             defaultOn={false}
           />
+          <SettingToggle
+            settingKey={CONFIRM_KEY_DELETE_KEY}
+            label={t("mapSidebar.confirmKeyDelete")}
+          />
           {isCorpMap || isAllianceMap ? (
             // Org maps opt in per map (set by admins), and only sync with the
             // same corp's / alliance's other opted-in maps.
@@ -1488,6 +1615,26 @@ export function MapSidebar() {
             />
           </div>
 
+          <div className="map-sidebar__row">
+            <label className="map-sidebar__label" htmlFor="connection-info">
+              {t("mapSidebar.connInfo")}
+            </label>
+            <Select
+              id="connection-info"
+              value={connInfo}
+              onChange={(v) => setConnInfo(v as ConnInfoMode)}
+              options={[
+                { value: "full", label: t("mapSidebar.connInfoFull") },
+                { value: "folded", label: t("mapSidebar.connInfoFolded") },
+              ]}
+            />
+          </div>
+
+          <SettingToggle
+            settingKey={LINK_SIG_IDS_KEY}
+            label={t("mapSidebar.linkSigIds")}
+          />
+
           {!hideTopologyTools && (
             <>
               <button
@@ -1599,15 +1746,26 @@ export function MapSidebar() {
             <Select
               id="route-mode"
               value={routeMode}
-              onChange={(v) => setRouteMode(v as "shortest" | "secure")}
+              onChange={(v) => setRouteMode(v as "shortest" | "secure" | "safer")}
               options={[
                 { value: "shortest", label: t("mapSidebar.routeShortest") },
                 { value: "secure", label: t("mapSidebar.routeSecure") },
+                { value: "safer", label: t("mapSidebar.routeSafer") },
               ]}
             />
           </div>
+          {routeMode === "safer" && (
+            <div className="map-sidebar__row" data-tooltip={t("routePlanner.strictnessHint", { count: cleanDangerWeight(dangerWeight) })}>
+              <label className="map-sidebar__label" htmlFor="route-danger">{t("routePlanner.strictness")}</label>
+              <div className="map-sidebar__danger">
+                <input id="route-danger" type="range" min={1} max={10} step={1} value={cleanDangerWeight(dangerWeight)} onChange={(e) => setDangerWeight(Number(e.target.value))} />
+                <span className="map-sidebar__danger-value">{cleanDangerWeight(dangerWeight)}</span>
+              </div>
+            </div>
+          )}
           <p className="map-sidebar__hint">
             {t("mapSidebar.routeHint")}
+            {routeMode === "safer" && <> {t("mapSidebar.routeSaferHint")}</>}
           </p>
           <SettingToggle
             settingKey="nexum.route.includeThera"
@@ -1629,9 +1787,34 @@ export function MapSidebar() {
             label={t("mapSidebar.routeIncludeAnsiblex")}
             defaultOn={false}
           />
+          <SettingToggle
+            settingKey="nexum.route.avoidEol"
+            label={t("mapSidebar.routeAvoidEol")}
+            defaultOn={false}
+          />
           <p className="map-sidebar__hint">
             {t("mapSidebar.routeShortcutNote")}
           </p>
+          <RouteAvoidList />
+          {hasAlts && (
+            <>
+              <div className="map-sidebar__row">
+                <label className="map-sidebar__label" htmlFor="waypoint-send-to">
+                  {t("mapSidebar.waypointSendTo")}
+                </label>
+                <Select
+                  id="waypoint-send-to"
+                  value={waypointSendTo}
+                  onChange={(v) => setWaypointSendTo(v as WaypointSendTo)}
+                  options={[
+                    { value: "me", label: t("mapSidebar.waypointSendToMe") },
+                    { value: "allOnline", label: t("mapSidebar.waypointSendToAllOnline") },
+                  ]}
+                />
+              </div>
+              <p className="map-sidebar__hint">{t("mapSidebar.waypointSendToHint")}</p>
+            </>
+          )}
         </CollapsibleSection>
 
 
@@ -1660,7 +1843,7 @@ export function MapSidebar() {
                 { value: "2", label: t("mapSidebar.proximityLe", { count: 2 }) },
                 { value: "3", label: t("mapSidebar.proximityLe", { count: 3 }) },
                 { value: "4", label: t("mapSidebar.proximityLe", { count: 4 }) },
-                { value: "5", label: t("mapSidebar.proximityLe", { count: 5 }) },
+                ...[5, 6, 7, 8, 9, 10].map((n) => ({ value: String(n), label: t("mapSidebar.proximityLe", { count: n }) })),
               ]}
             />
           </div>
@@ -1728,7 +1911,40 @@ export function MapSidebar() {
               desktopKey={NOTIFY.exitsDesktop}
               soundKey={NOTIFY.exitsSound}
             />
+            <NotifRow
+              label={t("mapSidebar.notifKills")}
+              desktopKey={NOTIFY.killsDesktop}
+              soundKey={NOTIFY.killsSound}
+            />
+            <NotifRow
+              label={t("mapSidebar.notifEol")}
+              desktopKey={NOTIFY.eolDesktop}
+              soundKey={NOTIFY.eolSound}
+            />
+            {/* Intel channels are read by the desktop app only. */}
+            {isDesktop() && (
+              <NotifRow
+                label={t("mapSidebar.notifIntel")}
+                desktopKey={NOTIFY.intelDesktop}
+                soundKey={NOTIFY.intelSound}
+              />
+            )}
           </div>
+          {isDesktop() && (
+            <label className="map-sidebar__field">
+              <span>{t("mapSidebar.notifIntelSound")}</span>
+              <span className="map-sidebar__row" style={{ gap: 6 }}>
+                <Select
+                  value={INTEL_SOUNDS.includes(intelSoundName as never) ? intelSoundName : DEFAULT_INTEL_SOUND}
+                  onChange={(v) => { setIntelSoundName(v); playIntelSound(v); }}
+                  options={INTEL_SOUNDS.map((id) => ({ value: id, label: t(`mapSidebar.intelSounds.${id}`) }))}
+                />
+                <button type="button" className="toolbar__toggle" onClick={() => playIntelSound(intelSoundName)}>
+                  {t("mapSidebar.notifIntelPreview")}
+                </button>
+              </span>
+            </label>
+          )}
           {/* Which exits count. Only meaningful with the row above switched on,
               so it sits under the grid rather than in it. */}
           <label className="map-sidebar__field">
@@ -1746,13 +1962,35 @@ export function MapSidebar() {
           </label>
           <div className="map-sidebar__hint">{t("mapSidebar.notifExitsHint")}</div>
 
-          {/* Volume for everything the app makes a sound with: the generated
-              chimes AND the spoken announcer in the section below. The chimes
-              come from code rather than a file, so this scales their gain — and
-              macOS has no per-app volume to fall back on. Releasing the slider
-              plays a sample, since a number alone tells you nothing about how
-              loud it actually is. The sample is a chime; the announcer would
-              need the model loaded to preview. */}
+          {/* Which kills count for the Kills row. */}
+          <label className="map-sidebar__field">
+            <span>{t("mapSidebar.notifKillsWhich")}</span>
+            <Select
+              value={killsFilter}
+              onChange={(v) => setKillsFilter(v as KillsFilter)}
+              options={[
+                { value: "special", label: t("mapSidebar.notifKillsSpecial") },
+                { value: "billion", label: t("mapSidebar.notifKillsBillion") },
+                { value: "all",     label: t("mapSidebar.notifKillsAll") },
+              ]}
+            />
+          </label>
+          <div className="map-sidebar__hint">{t("mapSidebar.notifKillsHint")}</div>
+
+          {/* Every alert sound on or off, and their volume. The voice has its
+              own pair in the Announcer section. The chimes come from code
+              rather than a file, so this scales their gain (and macOS has no
+              per-app volume to fall back on). Releasing the slider plays a
+              sample, since a number alone says nothing about how loud it is. */}
+          <label className="map-sidebar__row map-sidebar__toggle-row">
+            <span className="map-sidebar__label">{t("mapSidebar.notifSounds")}</span>
+            <input
+              type="checkbox"
+              className="map-sidebar__toggle-input"
+              checked={soundsOn !== false}
+              onChange={(e) => setSoundsOn(e.target.checked)}
+            />
+          </label>
           <label className="map-sidebar__field">
             <span>{t("mapSidebar.notifVolume", { pct: alertVolume })}</span>
             <input
@@ -1761,6 +1999,7 @@ export function MapSidebar() {
               max={100}
               step={5}
               value={alertVolume}
+              disabled={soundsOn === false}
               onChange={(e) => setAlertVolume(Number(e.target.value))}
               onMouseUp={() => previewAlertVolume()}
               onKeyUp={() => previewAlertVolume()}
@@ -1894,6 +2133,16 @@ export function MapSidebar() {
                 </button>
               </div>
 
+              {/* Adds to the open map, so not held back by the map limit. */}
+              <button
+                type="button"
+                className="map-sidebar__action"
+                onClick={() => setImportSystemsOpen(true)}
+                title={t("mapSidebar.importSystemsTitle")}
+              >
+                {t("mapSidebar.importSystems")}
+              </button>
+
               <button className="map-sidebar__action" onClick={handleExport}>
                 {t("mapSidebar.exportJson")}
               </button>
@@ -1928,6 +2177,18 @@ export function MapSidebar() {
             {...sectionProps("shareGrants")}
           >
             <MapSharesSection />
+          </CollapsibleSection>
+        )}
+
+        {canViewAudit && auditMapId && (
+          <CollapsibleSection
+            title={t("mapSidebar.sections.auditLog")}
+            {...sectionProps("auditLog")}
+          >
+            <div className="map-sidebar__hint">{t("audit.sidebarHint")}</div>
+            <button type="button" className="map-sidebar__action" onClick={() => setAuditOpen(true)}>
+              {t("audit.open")}
+            </button>
           </CollapsibleSection>
         )}
 
@@ -1971,6 +2232,15 @@ export function MapSidebar() {
 
       {patchNotesOpen && <PatchNotesModal onClose={() => setPatchNotesOpen(false)} />}
 
+      {auditOpen && auditMapId && createPortal(
+        <MapAuditModal mapId={auditMapId} mapName={auditMapName} onClose={() => setAuditOpen(false)} />,
+        document.body,
+      )}
+
+      {importSystemsOpen && auditMapId && (
+        <ImportSystemsModal mapId={auditMapId} anchor={null} onClose={() => setImportSystemsOpen(false)} />
+      )}
+
       {tripwireOpen && (
         <TripwireImportModal onImport={handleImportTripwire} onClose={() => setTripwireOpen(false)} />
       )}
@@ -1987,6 +2257,9 @@ export function MapSidebar() {
               <button type="button" className={`settings-modal__tab${settingsTab === "display" ? " settings-modal__tab--active" : ""}`} onClick={() => setSettingsTab("display")}>
                 {t("mapSidebar.sections.mapOptions")}
               </button>
+              <button type="button" className={`settings-modal__tab${settingsTab === "appearance" ? " settings-modal__tab--active" : ""}`} onClick={() => setSettingsTab("appearance")}>
+                {t("mapSidebar.sections.appearance")}
+              </button>
               <button type="button" className={`settings-modal__tab${settingsTab === "signatures" ? " settings-modal__tab--active" : ""}`} onClick={() => setSettingsTab("signatures")}>
                 {t("mapSidebar.sections.wormholeBookmarks")}
               </button>
@@ -1999,11 +2272,26 @@ export function MapSidebar() {
               {settingsTab === "display" && (
                 <>
                   <div className="map-sidebar__row">
+                    <label className="map-sidebar__label">{t("mapSidebar.showGrid")}</label>
+                    <button className={`toolbar__toggle${showGrid ? " toolbar__toggle--on" : ""}`} onClick={() => setShowGrid(!showGrid)} aria-pressed={showGrid}>
+                      {showGrid ? t("actions.on") : t("actions.off")}
+                    </button>
+                  </div>
+                  <div className="map-sidebar__row">
                     <label className="map-sidebar__label">{t("mapSidebar.snapToGrid")}</label>
                     <button className={`toolbar__toggle${snapToGrid ? " toolbar__toggle--on" : ""}`} onClick={() => setSnapToGrid(!snapToGrid)} aria-pressed={snapToGrid}>
                       {snapToGrid ? t("actions.on") : t("actions.off")}
                     </button>
                   </div>
+                  {snapToGrid && (
+                    <div className="map-sidebar__row">
+                      <label className="map-sidebar__label" htmlFor="snap-grid-style">{t("mapSidebar.gridStyle")}</label>
+                      <Select id="snap-grid-style" value={snapGridStyle} onChange={(v) => setSnapGridStyle(v as "lines" | "dots")} options={[
+                        { value: "lines", label: t("mapSidebar.gridStyleLines") },
+                        { value: "dots", label: t("mapSidebar.gridStyleDots") },
+                      ]} />
+                    </div>
+                  )}
                   <div className="map-sidebar__row">
                     <label className="map-sidebar__label">{t("mapSidebar.minimap")}</label>
                     <button className={`toolbar__toggle${showMinimap ? " toolbar__toggle--on" : ""}`} onClick={() => setShowMinimap(!showMinimap)} aria-pressed={showMinimap}>
@@ -2021,6 +2309,30 @@ export function MapSidebar() {
                       ]} />
                     </div>
                   )}
+                  <div className="map-sidebar__row">
+                    <label className="map-sidebar__label" htmlFor="placement-dir">{t("mapSidebar.placement")}</label>
+                    <Select id="placement-dir" value={normalizePlacement(placement)} onChange={(v) => setPlacement(v)} options={[
+                      { value: "east", label: t("mapSidebar.placementOptions.east") },
+                      { value: "south", label: t("mapSidebar.placementOptions.south") },
+                      { value: "west", label: t("mapSidebar.placementOptions.west") },
+                      { value: "north", label: t("mapSidebar.placementOptions.north") },
+                    ]} />
+                  </div>
+                  <div className="map-sidebar__row">
+                    <label className="map-sidebar__label" htmlFor="placement-pattern">{t("mapSidebar.placementPattern")}</label>
+                    <Select id="placement-pattern" value={normalizePlacementPattern(placementPattern)} onChange={(v) => setPlacementPattern(v)} options={[
+                      { value: "clockwise", label: t("mapSidebar.placementPatternOptions.clockwise") },
+                      { value: "flower", label: t("mapSidebar.placementPatternOptions.flower") },
+                    ]} />
+                  </div>
+                  {normalizePlacementPattern(placementPattern) === "flower" && (
+                    <div className="map-sidebar__hint">{t("mapSidebar.placementPatternFlowerHint")}</div>
+                  )}
+                </>
+              )}
+
+              {settingsTab === "appearance" && (
+                <>
                   <div className="map-sidebar__row">
                     <label className="map-sidebar__label" htmlFor="ui-zoom">{t("mapSidebar.fontSize")}</label>
                     <div className="map-sidebar__zoom">
@@ -2041,15 +2353,7 @@ export function MapSidebar() {
                   <div className="map-sidebar__hint">
                     {t("mapSidebar.densityHint")}
                   </div>
-                  <div className="map-sidebar__row">
-                    <label className="map-sidebar__label" htmlFor="placement-dir">{t("mapSidebar.placement")}</label>
-                    <Select id="placement-dir" value={normalizePlacement(placement)} onChange={(v) => setPlacement(v)} options={[
-                      { value: "east", label: t("mapSidebar.placementOptions.east") },
-                      { value: "south", label: t("mapSidebar.placementOptions.south") },
-                      { value: "west", label: t("mapSidebar.placementOptions.west") },
-                      { value: "north", label: t("mapSidebar.placementOptions.north") },
-                    ]} />
-                  </div>
+                  <ThemePicker />
                   <div className="map-sidebar__row">
                     <label className="map-sidebar__label" htmlFor="color-vision">{t("mapSidebar.colorVision")}</label>
                     <Select id="color-vision" value={colorVision} onChange={(v) => setColorVision(v)} options={[
@@ -2059,8 +2363,116 @@ export function MapSidebar() {
                       { value: "tritanopia", label: t("mapSidebar.colorVisionOptions.tritanopia") },
                     ]} />
                   </div>
+                  {(() => {
+                    const markerColor = (id: string, label: 'mapSidebar.homeColor' | 'mapSidebar.hereColor', value: string, set: (v: string) => void, def: string) => {
+                      const color = safeColor(value, def);
+                      return (
+                        <div className="map-sidebar__row">
+                          <label className="map-sidebar__label" htmlFor={id}>{t(label)}</label>
+                          <div className="map-sidebar__color">
+                            {value !== def && (
+                              <button type="button" className="map-sidebar__zoom-value" onClick={() => set(def)}>
+                                {t("mapSidebar.resetColor")}
+                              </button>
+                            )}
+                            <label className="map-sidebar__swatch" style={{ background: color }}>
+                              <input id={id} type="color" value={color} onChange={(e) => set(e.target.value)} />
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    };
+                    return (
+                      <>
+                        {markerColor("home-color", "mapSidebar.homeColor", homeColor, setHomeColor, HOME_COLOR_DEFAULT)}
+                        <div className="map-sidebar__row">
+                          <label className="map-sidebar__label" htmlFor="home-shape">{t("mapSidebar.homeShape")}</label>
+                          <Select id="home-shape" value={normaliseHomeShape(homeShape)} onChange={(v) => setHomeShape(v)}
+                            options={HOME_SHAPES.map((sh) => ({ value: sh, label: t(`mapSidebar.homeShapes.${sh}`) }))} />
+                        </div>
+                        {markerColor("here-color", "mapSidebar.hereColor", hereColor, setHereColor, HERE_COLOR_DEFAULT)}
+                        <div className="map-sidebar__row">
+                          <label className="map-sidebar__label" htmlFor="here-pulse">{t("mapSidebar.herePulse")}</label>
+                          <Select id="here-pulse" value={normalisePulse(herePulse)} onChange={(v) => setHerePulse(v)}
+                            options={HERE_PULSES.map((p) => ({ value: p, label: t(`mapSidebar.herePulseOptions.${p}`) }))} />
+                        </div>
+                      </>
+                    );
+                  })()}
+                  {([
+                    // '' follows the theme; Reset goes back to that.
+                    ["map-bg-color", "mapSidebar.mapBgColor", mapBgColor, setMapBgColor, MAP_BG_THEME, MAP_BG_COLOR_DEFAULT],
+                    // Grid: '' follows the grid style's own colour; Reset goes back to that.
+                    ["grid-color", "mapSidebar.gridColor", gridColor, setGridColor, GRID_COLOR_AUTO.lines, ""],
+                  ] as const).map(([id, label, value, set, def, reset]) => {
+                    // Unset follows the theme: show what the theme paints.
+                    const color = resolveColorHex(safeColor(value, def), '#0b0e16');
+                    return (
+                      <div key={id} className="map-sidebar__row">
+                        <label className="map-sidebar__label" htmlFor={id}>{t(label)}</label>
+                        <div className="map-sidebar__color">
+                          {value !== reset && (
+                            <button type="button" className="map-sidebar__zoom-value" onClick={() => set(reset)}>
+                              {t("mapSidebar.resetColor")}
+                            </button>
+                          )}
+                          <label className="map-sidebar__swatch" style={{ background: color }}>
+                            <input id={id} type="color" value={color} onChange={(e) => set(e.target.value)} />
+                          </label>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  {orgBackgrounds.backgrounds.length > 0 && (
+                    <>
+                      <div className="map-sidebar__row">
+                        <label className="map-sidebar__label" htmlFor="org-bg">{t("mapSidebar.orgBg")}</label>
+                        <Select id="org-bg"
+                          value={bgChoice === "none" || orgBackgrounds.backgrounds.some((b) => b.id === bgChoice) ? bgChoice : "default"}
+                          onChange={(v) => setBgChoice(v)} options={[
+                            { value: "default", label: orgDefaultBg >= 0
+                              ? t("mapSidebar.orgBgDefaultNamed", { name: orgBgName(orgBackgrounds.backgrounds[orgDefaultBg], orgDefaultBg) })
+                              : t("mapSidebar.orgBgDefaultNone") },
+                            ...orgBackgrounds.backgrounds.map((b, i) => ({ value: b.id, label: orgBgName(b, i) })),
+                            { value: "none", label: t("mapSidebar.orgBgNone") },
+                          ]} />
+                      </div>
+                      {bgImage.url && <p className="map-sidebar__help">{t("mapSidebar.orgBgOverridden")}</p>}
+                    </>
+                  )}
+                  <div className="map-sidebar__row">
+                    <label className="map-sidebar__label">{t("mapSidebar.bgImage")}</label>
+                    <div className="map-sidebar__color">
+                      {bgImage.url && (
+                        <button type="button" className="map-sidebar__zoom-value" onClick={() => void clearBgImage()}>
+                          {t("mapSidebar.bgImageRemove")}
+                        </button>
+                      )}
+                      <button type="button" className="map-sidebar__zoom-value" onClick={() => bgFileRef.current?.click()}>
+                        {t(bgImage.url ? "mapSidebar.bgImageChange" : "mapSidebar.bgImageChoose")}
+                      </button>
+                      <input ref={bgFileRef} type="file" accept="image/png,image/jpeg,image/webp" hidden
+                        onChange={(e) => { pickBgImage(e.target.files?.[0]); e.target.value = ""; }} />
+                    </div>
+                  </div>
+                  <p className="map-sidebar__help">{t("mapSidebar.bgImageHint")}</p>
+                  {anyBgShown && (
+                    <>
+                      <div className="map-sidebar__row">
+                        <label className="map-sidebar__label" htmlFor="bg-fit">{t("mapSidebar.bgImageFit")}</label>
+                        <Select id="bg-fit" value={bgImage.fit} onChange={(v) => setBgFit(v as BgFit)}
+                          options={BG_FITS.map((f) => ({ value: f, label: t(`mapSidebar.bgFitOptions.${f}`) }))} />
+                      </div>
+                      <div className="map-sidebar__row">
+                        <label className="map-sidebar__label" htmlFor="bg-dim">{t("mapSidebar.bgImageDim", { pct: bgImage.dim })}</label>
+                        <input id="bg-dim" type="range" min={0} max={90} step={5} value={bgImage.dim}
+                          onChange={(e) => setBgDim(parseInt(e.target.value, 10))} className="map-sidebar__zoom-slider" />
+                      </div>
+                    </>
+                  )}
                 </>
               )}
+
 
               {settingsTab === "signatures" && (
                 <>
@@ -2074,6 +2486,13 @@ export function MapSidebar() {
                       <li key={b.token}><code>{b.token}</code> - {b.desc}</li>
                     ))}
                   </ul>
+                  <div className="map-sidebar__field">
+                    <label className="map-sidebar__label" htmlFor="k162-bookmark-fmt">{t("mapSidebar.k162Bookmark")}</label>
+                    <input id="k162-bookmark-fmt" className="map-sidebar__select map-sidebar__select--full" type="text" spellCheck={false} value={k162BookmarkFmt} onChange={(e) => setK162BookmarkFmt(e.target.value)} placeholder={t("mapSidebar.k162BookmarkPlaceholder")} />
+                  </div>
+                  <p className="map-sidebar__help">{t("mapSidebar.k162BookmarkHelp")}</p>
+                  <SettingToggle settingKey={COPY_BOOKMARK_ON_JUMP} label={t("mapSidebar.copyBookmarkOnJump")} />
+                  <p className="map-sidebar__help">{t("mapSidebar.copyBookmarkOnJumpHelp")}</p>
                   <div className="map-sidebar__field">
                     <label className="map-sidebar__label" htmlFor="site-bookmark-fmt">{t("mapSidebar.siteBookmark")}</label>
                     <input id="site-bookmark-fmt" className="map-sidebar__select map-sidebar__select--full" type="text" spellCheck={false} value={siteBookmarkFmt} onChange={(e) => setSiteBookmarkFmt(e.target.value)} placeholder={DEFAULT_SITE_BOOKMARK_FORMAT} />

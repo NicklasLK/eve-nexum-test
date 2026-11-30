@@ -2,13 +2,17 @@ import { memo, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Handle, Position, useConnection } from '@xyflow/react';
 import {
-  HouseIcon, LockIcon, WarningIcon, SkullIcon, LightningIcon,
+  HouseIcon, ShieldIcon, CastleTurretIcon, LockIcon, WarningIcon, SkullIcon, LightningIcon,
   SunIcon, SnowflakeIcon, SwordIcon, SparkleIcon, DiamondsFourIcon, SignOutIcon,
+  PushPinIcon, BinocularsIcon,
 } from '../../icons';
+import { usePilotSights } from '../../context/PilotSightContext';
+import { timeAgo } from '../../i18n/format';
 import type { NodeProps } from '@xyflow/react';
 import type { MapSystem } from '../../types';
 import { CLASS_COLORS, CLASS_LABELS, EFFECT_ICONS, EFFECT_LABELS, EFFECT_MODIFIERS } from '../../data/wormholes';
 import { useMapStore } from '../../store/mapStore';
+import { useIntelPulse } from '../../desktop/intel';
 import { usePresenceStore } from '../../store/presenceStore';
 import { useSystemKill, RECENT_KILL_MS } from '../../store/killStore';
 import { useJumpRangeStore } from '../../store/jumpRangeStore';
@@ -49,6 +53,16 @@ import { useSystemAlias } from '../../hooks/useSystemAlias';
 import { heatValue, heatColor } from '../../utils/heatmap';
 import { WHTypeInfo } from '../ui/WHTypeInfo';
 import { truesecColor } from '../../utils/truesec';
+import { HOME_SHAPE_KEY, HOME_SHAPE_DEFAULT, normaliseHomeShape } from '../../utils/mapMarkers';
+
+/** The home system's header icon, matching its outline: a shield, a castle
+ *  turret, or the house for the other shapes. */
+function HomeIcon() {
+  const [shape] = useUserSetting<string>(HOME_SHAPE_KEY, HOME_SHAPE_DEFAULT);
+  const s = normaliseHomeShape(shape);
+  const Icon = s === 'shield' ? ShieldIcon : s === 'fortress' ? CastleTurretIcon : HouseIcon;
+  return <Icon size={14} weight="regular" />;
+}
 
 type SystemNodeData = MapSystem & { selected: boolean; dimmed?: boolean; routeHighlighted?: boolean };
 
@@ -62,6 +76,8 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
   const selectSystem    = useMapStore((s) => s.selectSystem);
   const compactMode     = useMapStore((s) => s.compactMode);
   const uniformSize     = useMapStore((s) => s.uniformSize);
+  // Chain number (utils/chainNumber.ts): only while the map numbers its chain.
+  const chainNumbering  = useMapStore((s) => !!s.map.chainNumbering);
   const showStatics     = useMapStore((s) => s.showStatics);
   const uniformWidth    = useMapStore((s) => s.uniformWidth);
   const uniformHeight   = useMapStore((s) => s.uniformHeight);
@@ -155,6 +171,7 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
   const allKills        = useCurrentHourKills();
   const myKills         = sys.eveSystemId !== null ? allKills.get(sys.eveSystemId) : undefined;
   const hotKills        = !!myKills && myKills.shipKills + myKills.podKills > 0;
+  const kills24h        = myKills?.kills24h ?? 0;
   // Live "a kill just happened here" flag from the zKill feed (ephemeral, SSE).
   const recentKill      = useSystemKill(sys.eveSystemId);
 
@@ -165,14 +182,14 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
   const heat = useMemo(() => {
     const metric = heatmap.metric;
     if (metric === 'none' || heatmap.max <= 0) return null;
-    const v = heatValue(metric, sys.eveSystemId, allKills, fleet, user?.characterId);
+    const v = heatValue(metric, sys.eveSystemId, allKills, fleet, user?.characterId, heatmap.pilot);
     if (v <= 0) return null;
     // Raw 0..1 share drives the colour (yellow→orange→red); the glow strength
     // is that share times the user intensity, so the busiest system on the map
     // is the reference point and the slider just brightens/dims the rest.
     const raw = Math.min(1, v / heatmap.max);
     return { glow: Math.min(1, raw * heatmap.intensity), color: heatColor(raw, heatmap.colorVision !== 'off') };
-  }, [heatmap.metric, heatmap.max, heatmap.intensity, heatmap.colorVision, sys.eveSystemId, allKills, fleet, user?.characterId]);
+  }, [heatmap.metric, heatmap.max, heatmap.intensity, heatmap.colorVision, heatmap.pilot, sys.eveSystemId, allKills, fleet, user?.characterId]);
   const now             = useNow30s();
   // The flag fades once the kill ages past the display window; the 30s ticker
   // re-evaluates this so it drops on its own without another SSE frame.
@@ -201,6 +218,8 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
     [watchEntries, sys, watchSigTypes, watchLeadsTo],
   );
   const watchDef        = watch ? watchMarker(watch.marker) : null;
+  // Watched pilots (Intel panel) seen in this system in the last 30 days.
+  const pilotSights     = usePilotSights(sys.eveSystemId);
   const watchTip        = watch ? (watch.note.trim() || t(`watchMarker.${watch.marker}`)) : undefined;
 
   // Content filter (map-wide spotlight): when active, systems whose scanned
@@ -243,6 +262,7 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
   // staged from the context menu and waiting for its target click. Both mean
   // "this node is a candidate", so they share the highlight.
   const connectSourceId = useMapStore((s) => s.connectSourceId);
+  const intelPulse      = useIntelPulse(sys.id);
   const isTarget        = (connection.inProgress && connection.fromNode?.id !== sys.id)
                           || (!!connectSourceId && connectSourceId !== sys.id);
   const isConnectSource = connectSourceId === sys.id;
@@ -307,7 +327,7 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
   return (
     <div
       ref={nodeRef}
-      className={`system-node${sys.locked ? ' nopan' : ''}${isTarget ? ' system-node--connect-target' : ''}${isConnectSource ? ' system-node--connect-source' : ''}${isStale ? ' system-node--stale' : ''}${isSovHostile ? ' system-node--sov-hostile' : ''}${isSovBlue ? ' system-node--sov-blue' : ''}${uniformSize ? ' system-node--uniform' : ''}${compactMode ? ' system-node--compact' : ''}${easyConnect ? ' system-node--easy' : ''}${watchDef ? ' system-node--watched' : ''}${filteredOut ? ' system-node--filtered-out' : ''}${contentMatch ? ' system-node--content-match' : ''}${sys.dimmed ? ' system-node--dimmed' : ''}${sys.routeHighlighted ? ' system-node--route' : ''}${sys.systemClass === 'unknown' ? ' system-node--unknown' : ''}`}
+      className={`system-node${sys.locked ? ' nopan' : ''}${isTarget ? ' system-node--connect-target' : ''}${isConnectSource ? ' system-node--connect-source' : ''}${isStale ? ' system-node--stale' : ''}${isSovHostile ? ' system-node--sov-hostile' : ''}${isSovBlue ? ' system-node--sov-blue' : ''}${uniformSize ? ' system-node--uniform' : ''}${compactMode ? ' system-node--compact' : ''}${easyConnect ? ' system-node--easy' : ''}${watchDef ? ' system-node--watched' : ''}${filteredOut ? ' system-node--filtered-out' : ''}${contentMatch ? ' system-node--content-match' : ''}${sys.dimmed ? ' system-node--dimmed' : ''}${sys.routeHighlighted ? ' system-node--route' : ''}${sys.systemClass === 'unknown' ? ' system-node--unknown' : ''}${intelPulse ? ` system-node--intel system-node--intel-${intelPulse}` : ''}`}
       style={{
         '--class-color': color,
         ...(intelColor ? { '--intel-color': intelColor } : null),
@@ -332,11 +352,17 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
         selectSystem(sys.id);
       }}
     >
+      {showHome && <span className="system-node__home-shape" aria-hidden><span /></span>}
       {/* Label pills, anchored just above the node's top-left (absolutely
           positioned so they sit outside the node body). Predefined coloured
           pills first, then custom text / icon pills. */}
-      {(sys.labels?.length || sys.customLabels?.length) ? (
+      {(sys.labels?.length || sys.customLabels?.length || (chainNumbering && sys.chainLabel)) ? (
         <div className="system-node__labels">
+          {chainNumbering && sys.chainLabel && (
+            <span className="system-node__label system-node__label--custom system-node__label--chain">
+              {sys.chainLabel}
+            </span>
+          )}
           {PREDEFINED_LABELS.filter((l) => sys.labels?.includes(l.id)).map((l) => (
             <span key={l.id} className="system-node__label" style={{ background: l.color }}>{l.char}</span>
           ))}
@@ -418,6 +444,25 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
         </span>
       )}
 
+      {/* Bottom-left: watched pilots seen here, bright when one was seen in
+          the last day. The tooltip names them and when. */}
+      {pilotSights && pilotSights.length > 0 && (() => {
+        const tip = t('pilots.seenHere', {
+          list: pilotSights.map((p) => `${p.name} (${timeAgo(t, p.at)})`).join(', '),
+        });
+        return (
+          <span
+            className="system-node__pilot-corner"
+            data-recent={now - pilotSights[0].at < 86_400_000 ? '' : undefined}
+            data-tooltip={tip}
+            aria-label={tip}
+          >
+            <BinocularsIcon size={10} weight="fill" />
+            {pilotSights.length > 1 && <span className="system-node__pilot-count">{pilotSights.length}</span>}
+          </span>
+        );
+      })()}
+
       {easyConnect && (
         <>
           {/* Full-node source handle — drag from anywhere on the node to start a connection */}
@@ -470,7 +515,7 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
         )}
         {showHome && (
           <span className="system-node__home-icon" aria-label={t('mapNode.homeSystem')}>
-            <HouseIcon size={14} weight="regular" />
+            <HomeIcon />
           </span>
         )}
         {sys.tag && <span className="system-node__tag">{sys.tag}</span>}
@@ -510,13 +555,24 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
               </span>
             </span>
           )}
-          {hotKills && myKills && (
-            <span className="system-node__kill-icon">
+          {(hotKills || kills24h > 0) && myKills && (
+            // Sword + the last 24 hours' count; bright while there's been
+            // fighting this hour, dimmed when it's only earlier in the day.
+            <span className={`system-node__kill-icon${hotKills ? '' : ' system-node__kill-icon--quiet'}`}>
               <SwordIcon size={14} weight="regular" />
+              {kills24h > 0 && <span className="system-node__kill-count">{kills24h}</span>}
               <span className="system-node__kill-tooltip">
                 <span className="system-node__kill-tooltip-main">
-                  {t('mapNode.killsTooltip', { ships: myKills.shipKills, pods: myKills.podKills })}
+                  {t('mapNode.kills24h', { count: kills24h })}
                 </span>
+                {hotKills && (
+                  <span className="system-node__kill-tooltip-main">
+                    {t('mapNode.killsTooltip', {
+                      ships: t('mapNode.killShips', { count: myKills.shipKills }),
+                      pods:  t('mapNode.killPods',  { count: myKills.podKills }),
+                    })}
+                  </span>
+                )}
                 <span className="system-node__kill-tooltip-hint">
                   {t('mapNode.killsTooltipHint')}
                 </span>
@@ -560,6 +616,11 @@ export const SystemNode = memo(({ data, selected }: NodeProps) => {
           {sys.locked && (
             <span className="system-node__lock-icon">
               <LockIcon size={14} weight="regular" />
+            </span>
+          )}
+          {sys.keep && !sys.locked && (
+            <span className="system-node__lock-icon" data-tooltip={t('mapNode.kept')}>
+              <PushPinIcon size={14} weight="fill" />
             </span>
           )}
           {insurgency && (

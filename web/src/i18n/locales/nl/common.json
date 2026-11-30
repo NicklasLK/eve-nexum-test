@@ -7,11 +7,17 @@
     "showRoute": "{{mode}} route tonen",
     "hideRoute": "{{mode}} route verbergen",
     "modeShortest": "kortste",
+    "modeSafer": "gevaar mijden",
     "modeSecure": "veiligste"
   },
   "account": {
     "switchCharacter": "Character wisselen",
     "addCharacter": "Character toevoegen",
+    "shareSettings": "Instellingen delen tussen characters",
+    "shareSettingsHint": "Indien aan gebruiken alle characters op dit account dezelfde instellingen, behalve jump skills. Bij inschakelen worden de laatst gewijzigde instellingen naar de andere characters gekopieerd.",
+    "shareSettingsFailed": "Delen van instellingen kon niet worden gewijzigd",
+    "installApp": "Installeren als app",
+    "installAppHint": "Open Nexum in een eigen venster, met een eigen pictogram in je dock of taakbalk.",
     "blocked": "geblokkeerd",
     "characterAdded": "{{name}} toegevoegd",
     "elevate": "Extra toegang verlenen",
@@ -50,6 +56,28 @@
     "allHidden": "Alle grafieken verborgen. Zet ze aan bij Kaartopties → Activiteit.",
     "loading": "Activiteit laden…",
     "peak": "piek {{value}}"
+  },
+  "pvp": {
+    "loading": "PvP-activiteit laden…",
+    "loadFailed": "Kon PvP-activiteit niet laden.",
+    "noHistory": "Nog geen PvP-geschiedenis. Spelerkills hier worden vanaf nu bijgehouden.",
+    "noneInDays_one": "Geen kills hier in de afgelopen dag.",
+    "noneInDays_other": "Geen kills hier in de afgelopen {{count}} dagen.",
+    "busiestNow": "Nu het drukst ({{time}})",
+    "busiestNext": "Het drukst om {{time}}, over {{n}} u",
+    "quietAhead": "Rustig de komende 24 uur",
+    "killsInDays": "{{n}} in {{days}} d",
+    "recent": "Live-feed: {{n}} in de afgelopen 24 u",
+    "chartLabel": "Spelerkills per uur van de dag voor de komende 24 uur",
+    "barTitle": "{{day}} {{time}}: {{n}}",
+    "now": "nu",
+    "noteZkill": "Kills per weekdag en uur over de afgelopen 90 dagen van zKillboard, getoond in {{zone}}. Warmere balken zijn meestal drukker.",
+    "noteLive": "zKillboard is onbereikbaar, dus dit gebruikt de kills die hier tot nu toe zijn bijgehouden.",
+    "timesIn": "Tijden in",
+    "zoneAuto": "Lokaal ({{zone}})",
+    "zoneUtc": "EVE-tijd (UTC)",
+    "zoneSearch": "Tijdzones zoeken",
+    "zoneNoMatches": "Geen overeenkomende tijdzone"
   },
   "addSystem": {
     "title": "Systeem toevoegen",
@@ -94,6 +122,7 @@
       "audit": "Auditlogboek",
       "flags": "Markeringsvoorinstellingen",
       "defaults": "Standaardindeling",
+      "backgrounds": "Achtergronden",
       "bridges": "Jump bridges",
       "services": "Bridgediensten"
     },
@@ -178,8 +207,8 @@
       "syncing": "Synchroniseren…",
       "syncHint": "Haal de nieuwste corp-/alliance-contacts uit ESI, zodat de controle op positieve standing actuele gegevens gebruikt.",
       "syncOk": "Standings gesynchroniseerd — {{count}} contacts.",
-      "syncNotInOrg": "Je character zit niet in de corp of alliance van deze installatie en kan de contacts daarvan dus niet lezen. Een lid van de ingestelde corp of alliance met de rol Contact Manager in het spel moet inloggen en synchroniseren.",
-      "syncNoRole": "Gesynchroniseerd, maar je character kon de contactlijst van de corp of alliance niet lezen. Daarvoor is in het spel de rol Contact Manager (corp) of alliance-executor nodig, plus de contacts-scope — toegang op basis van standing heeft een character nodig dat die heeft.",
+      "syncNotInOrg": "Je character zit niet in de corp of alliance van deze installatie en kan de contacts daarvan dus niet lezen. Elk lid van de ingestelde corp of alliance kan inloggen en synchroniseren; een rol in het spel is niet nodig.",
+      "syncNoRole": "Gesynchroniseerd, maar je character kon de contactlijst van de corp of alliance niet lezen. Log opnieuw in en sta corp- en alliance-contacts toe: toegang op basis van standing heeft minstens één lid nodig dat dit heeft toegestaan.",
       "syncFailed": "Standings synchroniseren mislukt.",
       "readonlyNote": "Elke corp, alliance of character die je hier toevoegt begint als alleen lezen. Ze moeten minstens één keer inloggen voordat je ze een rol kunt geven (op het tabblad Gebruikers).",
       "syncDelay": "Let op: EVE kan er tot ongeveer 15 minuten over doen om wijzigingen in contacts aan ESI door te geven, dus een standing die je net in het spel hebt gezet staat misschien nog niet in een synchronisatie.",
@@ -202,7 +231,10 @@
       "inviteMailSubject": "Een uitnodiging voor Nexum",
       "inviteMailBody": "Kom samen met ons karteren op Nexum — een live wormgatmapper voor EVE.\n\nJe toegang staat al klaar: log in met EVE SSO en de kaarten staan er.\n\n%URL%",
       "inviteMailNoClient": "EVE kon je gameclient niet bereiken. Open EVE, log in met hetzelfde character waarmee je in Nexum zit, en probeer het opnieuw.",
-      "inviteMailScope": "Je EVE-sessie is ouder dan de permissie die nodig is om vensters te openen. Log uit bij Nexum en weer in, en probeer het opnieuw."
+      "inviteMailScope": "Een EVE-mail openen vraagt nog één toestemming, die Nexum alleen aan admins vraagt. Sta het toe en stuur de uitnodiging daarna opnieuw.",
+      "inviteMailAllow": "Uitnodigingsmail toestaan",
+      "noOrgReadersCorp": "Niemand in je corp heeft Nexum toegestaan corp- en alliance-standings te lezen, dus de contactlijst van je corp kan niet worden bijgewerkt en toegang op basis van standings laat niemand nieuw binnen. Elk lid kan het toestaan met de sleutelknop naast zijn character.",
+      "noOrgReadersAlliance": "Niemand in je alliance heeft Nexum toegestaan corp- en alliance-standings te lezen, dus de contactlijst van je alliance kan niet worden bijgewerkt en toegang op basis van standings laat niemand nieuw binnen. Elk lid kan het toestaan met de sleutelknop naast zijn character."
     },
     "loading": "Laden…",
     "exportCsv": "Exporteren als CSV",
@@ -277,7 +309,8 @@
       "tabs": {
         "users": "Gebruikers",
         "systems": "Systemen",
-        "ghostSites": "Ghost sites"
+        "ghostSites": "Ghost sites",
+        "usage": "Gebruik"
       },
       "filter": "Filter",
       "window": "Tijdvak",
@@ -287,11 +320,16 @@
         "24h": "Laatste 24 uur",
         "week": "Afgelopen week",
         "month": "Afgelopen maand",
+        "quarter": "Afgelopen kwartaal",
         "year": "Afgelopen jaar"
       },
       "userFilters": {
         "all": "Alle gebruikers",
-        "logins": "Logins",
+        "active": "Actief",
+        "inactive": "Inactief",
+        "new": "Nieuwe gebruikers",
+        "systemsAdded": "Systemen toegevoegd",
+        "systemsDeleted": "Systemen verwijderd",
         "signatures": "Signaturen",
         "structures": "Structures"
       },
@@ -310,6 +348,10 @@
         "totalUsers": "Totaal gebruikers",
         "uniqueCorps": "Unieke corps",
         "uniqueAlliances": "Unieke alliances",
+        "activeInWindow": "Actief",
+        "sigsInWindow": "Gescande signaturen",
+        "addedInWindow": "Toegevoegde systemen",
+        "deletedInWindow": "Verwijderde systemen",
         "colCharacter": "Character",
         "colCorp": "Corp",
         "colAlliance": "Alliance",
@@ -332,6 +374,7 @@
           "hour24": "Signaturen per uur (laatste 24 uur)",
           "dayWeek": "Signaturen per dag (afgelopen week)",
           "dayMonth": "Signaturen per dag (afgelopen maand)",
+          "weekQuarter": "Signaturen per week (afgelopen kwartaal)",
           "monthYear": "Signaturen per maand (afgelopen jaar)",
           "monthAll": "Signaturen per maand (alle tijd)"
         },
@@ -379,6 +422,10 @@
       "broadcastK162Hint": "Staat dit aan, dan gaat een signatuur die als K162 is herkend naar Discord zodra de bestemming bekend is. Staat standaard uit.",
       "broadcastExits": "K-space-uitgangen uitzenden",
       "broadcastExitsHint": "Staat dit aan, dan stuurt een verbinding die een k-space-uitgang blootlegt met minstens de beveiliging hieronder een routesamenvatting — de uitgang, het pad ernaartoe en de dichtstbijzijnde handelshub. Staat standaard uit; de verbinding zelf wordt in beide gevallen gemeld.",
+      "broadcastEol": "End-of-life-gaten melden",
+      "broadcastEolHint": "Indien aan, plaatst het een bericht op de verbindingswebhook wanneer een piloot een wormhole als end of life markeert (minder dan 4 uur of minder dan 1 uur). Standaard uit.",
+      "broadcastThera": "Thera- en Turnur-gaten melden",
+      "broadcastTheraHint": "Indien aan, wordt een nieuw gat naar Thera of Turnur als Thera/Turnur-melding op de verbindingswebhook geplaatst, ook als de wormholefilters hierboven het zouden weglaten. Standaard uit.",
       "webhooks": "Webhooks",
       "webhooksHint": "Waar de meldingen naartoe gaan. Plak per kanaal een Discord-webhook-URL; laat een veld leeg om dat type uit te zetten.",
       "connectionsWebhook": "Verbindingen (K162 + nieuwe verbindingen)",
@@ -399,7 +446,13 @@
       "colMap": "Kaart",
       "colExclude": "Uitsluiten",
       "killWebhook": "Kill-webhook",
-      "killMinIsk": "Minimale ISK"
+      "killMinIsk": "Minimale ISK",
+      "specialWebhook": "Webhook voor speciale kills",
+      "specialWebhookHint": "Kills die een ping waard zijn, gepost ongeacht hun waarde — bijv. naar een kanaal met meldingen. Kies wat telt:",
+      "specialCapital": "Capitals",
+      "specialBillion": "1 mld+ ISK",
+      "specialDictor": "Dictor / HIC",
+      "specialSmartbomb": "Smartbomb"
     },
     "iskMaps": {
       "title": "ISK voor extra kaarten",
@@ -444,6 +497,27 @@
       "saved": "Opgeslagen",
       "loadFailed": "Kon de standaardwaarden niet laden.",
       "saveFailed": "Kon de standaardwaarden niet opslaan."
+    },
+    "backgrounds": {
+      "title": "Kaartachtergronden",
+      "noOrg": "Kaartachtergronden zijn er voor corporation- en alliance-installaties.",
+      "loadFailed": "De achtergronden konden niet worden geladen.",
+      "saveFailed": "Die wijziging kon niet worden opgeslagen.",
+      "tooBig": "Die afbeelding is te groot (maximaal 20 MB).",
+      "unreadable": "Die afbeelding kon niet worden gebruikt. Probeer PNG, JPEG of WebP.",
+      "hintCorp": "Tot {{max}} afbeeldingen die leden van je corporation achter de kaart kunnen tonen. Leden zien de standaard, tenzij ze in hun instellingen een andere of geen kiezen.",
+      "hintAlliance": "Tot {{max}} afbeeldingen die leden van je alliance achter de kaart kunnen tonen. Leden zien de standaard, tenzij ze in hun instellingen een andere of geen kiezen.",
+      "hintMembers": "Afbeeldingen worden vóór het uploaden verkleind. Een eigen afbeelding van een piloot op zijn apparaat gaat voor.",
+      "namePlaceholder": "Naam (optioneel)",
+      "name": "Naam",
+      "makeDefault": "Als standaard",
+      "unsetDefault": "Geen standaard",
+      "remove": "Verwijderen",
+      "default": "Standaard",
+      "noDefault": "Geen standaard: leden zien geen afbeelding, tenzij ze er een kiezen.",
+      "add": "Afbeelding toevoegen…",
+      "working": "Bezig…",
+      "count": "{{n}} van {{max}}"
     }
   },
   "anomType": {
@@ -524,6 +598,140 @@
     "revokeFailed": "Kon de sleutel niet intrekken. Probeer het opnieuw.",
     "disabled": "API-sleutels uitgeschakeld"
   },
+  "audit": {
+    "title": "Wijzigingslog",
+    "titleFor": "Wijzigingslog — {{name}}",
+    "hint": "Wijzigingen van de afgelopen {{days}} dagen. Systemen verplaatsen en automatisch opruimen worden niet vastgelegd.",
+    "sidebarHint": "Wie wat op deze kaart heeft toegevoegd, verwijderd of gewijzigd.",
+    "open": "Wijzigingslog openen",
+    "filter": "Tonen",
+    "empty": "Nog niets vastgelegd.",
+    "loading": "Laden…",
+    "loadMore": "Oudere laden",
+    "unknownPilot": "Onbekende piloot",
+    "viaApi": "API",
+    "on": "aan",
+    "off": "uit",
+    "cleared": "gewist",
+    "kind": {
+      "all": "Alle wijzigingen",
+      "system": "Systemen",
+      "connection": "Verbindingen",
+      "signature": "Signaturen",
+      "anomaly": "Anomalieën",
+      "structure": "Structuren",
+      "chain": "Ketens",
+      "map": "Kaartinstellingen",
+      "share": "Delen"
+    },
+    "action": {
+      "system": {
+        "add": "heeft {{subject}} toegevoegd",
+        "update": "heeft {{subject}} gewijzigd",
+        "remove": "heeft {{subject}} verwijderd",
+        "restore": "heeft {{subject}} hersteld"
+      },
+      "connection": {
+        "add": "heeft {{subject}} verbonden",
+        "update": "heeft {{subject}} gewijzigd",
+        "remove": "heeft {{subject}} losgekoppeld",
+        "restore": "heeft {{subject}} opnieuw verbonden"
+      },
+      "signature": {
+        "add": "heeft signatuur {{subject}} toegevoegd",
+        "update": "heeft signatuur {{subject}} gewijzigd",
+        "remove": "heeft signatuur {{subject}} verwijderd"
+      },
+      "anomaly": {
+        "add": "heeft anomalie {{subject}} toegevoegd",
+        "update": "heeft anomalie {{subject}} gewijzigd",
+        "remove": "heeft anomalie {{subject}} verwijderd"
+      },
+      "structure": {
+        "add": "heeft structuur {{subject}} toegevoegd",
+        "update": "heeft structuur {{subject}} gewijzigd",
+        "remove": "heeft structuur {{subject}} verwijderd"
+      },
+      "chain": {
+        "add": "heeft keten {{subject}} opgeslagen",
+        "update": "heeft keten {{subject}} gewijzigd",
+        "remove": "heeft keten {{subject}} verwijderd"
+      },
+      "map": {
+        "update": "heeft de kaartinstellingen gewijzigd",
+        "merge": "heeft {{subject}} samengevoegd",
+        "scoutCleanup": "heeft {{subject}}-gaten opgeruimd",
+        "paste": "plakte systemen uit {{subject}}"
+      },
+      "share": {
+        "add": "heeft de kaart gedeeld met {{subject}}",
+        "remove": "deelt niet meer met {{subject}}",
+        "link": {
+          "create": "heeft een uitzendlink gemaakt",
+          "update": "heeft de uitzendlink gewijzigd",
+          "revoke": "heeft de uitzendlink ingetrokken"
+        }
+      }
+    },
+    "field": {
+      "name": "Naam",
+      "alias": "Alias",
+      "notes": "Notities",
+      "status": "Status",
+      "isHome": "Thuis",
+      "locked": "Vergrendeld",
+      "intel": "Intel",
+      "tag": "Markering",
+      "labels": "Labels",
+      "customLabels": "Eigen labels",
+      "connectionType": "Sprongtype",
+      "massStatus": "Massa",
+      "timeStatus": "Levensduur",
+      "size": "Grootte",
+      "type": "Wormholetype",
+      "massUsed": "Gebruikte massa",
+      "eolAt": "EOL-tijd",
+      "lifetimeExpiresAt": "Verloopt",
+      "broken": "Verbroken",
+      "flagIcon": "Vlagpictogram",
+      "flagNote": "Vlagnotitie",
+      "flagBlink": "Vlag knippert",
+      "flagColor": "Vlagkleur",
+      "sourceSignatureId": "Bronsignatuur",
+      "targetSignatureId": "Doelsignatuur",
+      "sigId": "Signatuur-ID",
+      "sigType": "Groep",
+      "whType": "Wormholetype",
+      "whLeadsTo": "Leidt naar",
+      "ghostType": "Spooklocatie",
+      "anomId": "Anomalie-ID",
+      "anomType": "Type",
+      "structureType": "Structuurtype",
+      "ownerCorp": "Eigenaar",
+      "eveId": "EVE-ID",
+      "systemIds": "Systemen",
+      "connectionIds": "Verbindingen",
+      "allowAsMergeSource": "Samenvoegbron",
+      "allowAsMergeDestination": "Samenvoegdoel",
+      "lazyRemoveWormholes": "Uitgesteld verwijderen van wormholes",
+      "collapseGraceHours": "Instortingsmarge (uren)",
+      "bookmarkFormat": "Bladwijzerformaat",
+      "siteBookmarkFormat": "Bladwijzerformaat voor locaties",
+      "skipKspace": "K-space overslaan",
+      "crossMapSync": "Synchronisatie tussen kaarten",
+      "expiryHours": "Verloopt (uren)",
+      "includeSigs": "Signaturen",
+      "includeBridges": "Bruggen",
+      "includeNotes": "Notities",
+      "includeStructures": "Structuren",
+      "kind": "Gedeeld met",
+      "canWrite": "Mag bewerken",
+      "systems": "Systemen",
+      "connections": "Verbindingen",
+      "signatures": "Signaturen",
+      "structures": "Structuren"
+    }
+  },
   "chainExits": {
     "title": "Ketenuitgangen",
     "noExits": "Geen K-space-uitgangen in deze keten.",
@@ -566,7 +774,7 @@
     "title": "Clones",
     "medical": "Medical clone",
     "jumpClone": "Jump clone",
-    "none": "Geen clones gevonden. Blijft dit leeg, log dan uit en weer in om de clones-permissie te geven.",
+    "none": "Geen clones gevonden.",
     "unknownLocation": "Locatie niet beschikbaar",
     "implants": "{{count}} implant",
     "implants_other": "{{count}} implants",
@@ -582,7 +790,52 @@
     "onList": "in de lijst",
     "noMatch": "Geen systemen komen overeen met \"{{query}}\"",
     "allMaps": "Over al mijn kaarten routeren",
-    "allMapsHint": "Afstanden mogen de wormgatketens gebruiken van elke kaart die je kunt zien, niet alleen de geopende. Zet dit uit om alleen via de kaart op het scherm te routeren."
+    "allMapsHint": "Afstanden mogen de wormgatketens gebruiken van elke kaart die je kunt zien, niet alleen de geopende. Zet dit uit om alleen via de kaart op het scherm te routeren.",
+    "suggest": {
+      "failed": "Suggesties laden mislukt. Probeer het zo opnieuw.",
+      "loading": "Dichtstbijzijnde systemen zoeken...",
+      "quietHint": "Geen spelerkills in het afgelopen uur.",
+      "concordHint": "Verkoop hier DED-security tags om je security status te verhogen.",
+      "sections": {
+        "hub": "Handelshubs",
+        "hub2": "Andere handelshubs",
+        "blueloot": "Blue-loot-kopers",
+        "a0": "A0-systemen",
+        "highsec": "High-sec",
+        "lowsec": "Low-sec",
+        "nullsec": "Null-sec",
+        "station": "NPC-stations",
+        "service": "Stations met",
+        "concord": "CONCORD LP-winkel",
+        "clone": "Je jump clones",
+        "thera": "Thera-ingangen",
+        "turnur": "Turnur-ingangen",
+        "incursion": "Incursions",
+        "structure": "Structuren van je corp",
+        "quiet": "Rustige systemen",
+        "region": "Dichtstbijzijnde regio's"
+      },
+      "services": {
+        "cloning": "Kloonbank (jump clones)",
+        "repair": "Reparatie",
+        "fitting": "Fitting",
+        "market": "Markt",
+        "reprocessing": "Herverwerking",
+        "insurance": "Verzekering"
+      },
+      "none": {
+        "clone": "Je hebt geen jump clones.",
+        "clonesOff": "Je personage heeft zijn clones niet met nexum gedeeld.",
+        "blueloot": "De lijst met blue-loot-kopers is nog niet klaar. Hij vult zich binnen een paar uur na een update.",
+        "scout": "Vanaf hier is geen open verbinding bereikbaar.",
+        "structure": "nexum kent geen structuren van je corp.",
+        "incursion": "Vanaf hier is geen incursion bereikbaar.",
+        "generic": "Niets bereikbaar vanaf hier."
+      }
+    },
+    "inWormhole": "Je zit in een wormgat, en daar zijn geen stargates. Zet \"Wormgatketen meenemen\" aan in de route-instellingen om sprongen via je gemapte keten te tellen, of klik met rechts op een uitgang op de kaart en kies \"Route vanaf hier\".",
+    "notOnMap": "Je systeem staat niet op de geopende kaart. Open de kaart met je keten, of zet \"Over al mijn kaarten routeren\" aan.",
+    "holeNotMapped": "Je systeem staat op geen enkele kaart die je kunt zien, dus vanaf daar is niets bereikbaar. Map je keten, of klik met rechts op een uitgang en kies \"Route vanaf hier\"."
   },
   "commandPalette": {
     "placeholder": "Zoek systemen en kaarten…",
@@ -600,6 +853,7 @@
   },
   "connPanel": {
     "brokenNotice": "Verbinding verbroken — de onderliggende wormgat-signatuur is verwijderd. Blijft op de kaart staan, maar wordt uitgesloten van routering.",
+    "brokenNoticeRolled": "Verbinding ingestort — de rolcalculator heeft genoeg massa geregistreerd om hem te sluiten. Blijft op de kaart staan, maar wordt uitgesloten van routering. Maak de laatste passage ongedaan als dat een vergissing was.",
     "flagLabel": "Markering",
     "flagAdd": "Markering toevoegen",
     "flagNotePlaceholder": "bv. NIET ROLLEN - fleet onderweg",
@@ -611,6 +865,7 @@
     "whType": "Wormgattype",
     "whTypePlaceholder": "K162, C247…",
     "gateNote": "Stargate in het spel — geen wormgatgegevens om bij te houden.",
+    "gateProtected": "Stargate-verbindingen bestaan in het spel en kunnen niet worden verwijderd of gewijzigd.",
     "jumpgateNote": "Ansiblex jump bridge — geen wormgatgegevens om bij te houden.",
     "sigLink": "Onderliggende signaturen",
     "sigInSystem": "Sig in {{system}}",
@@ -680,7 +935,10 @@
     "collapseConfirmStrand": " Je roller zou aan de overzijde vast komen te zitten.",
     "collapseConfirmHome": " Je roller eindigt aan de thuiszijde.",
     "rollIt": "Rollen",
-    "removeConnection": "Verbinding verwijderen"
+    "removeConnection": "Alleen verbinding verwijderen",
+    "removeConnectionAndSigs": "Verbinding en signaturen verwijderen",
+    "massUsedLabel": "Gebruikt",
+    "massUsedTitle": "Massa die er al doorheen is, in miljoenen kg. Vul hem in als je hem weet (bijvoorbeeld uit het sprongenlog); de rekenhulp rekent vanaf daar verder."
   },
   "contentFilter": {
     "hint": "Licht systemen uit op basis van wat er gescand is. Kies signatuur- of anomalietypes, of zoek op een sitenaam; overeenkomende systemen blijven licht en de rest vervaagt.",
@@ -688,6 +946,8 @@
     "anoms": "Anomalieën",
     "holes": "Wormgaten",
     "undivedWh": "Onverkend",
+    "wormholeTip": "Systemen met een wormhole-signature, gescand of niet, doorgesprongen of niet",
+    "undivedWhTip": "Systemen met een gat waar nog niemand doorheen is gegaan",
     "namePlaceholder": "Sitenaam bevat…",
     "matchCount_one": "{{count}} systeem komt overeen",
     "matchCount_other": "{{count}} systemen komen overeen",
@@ -794,6 +1054,8 @@
     "clearTag": "Tag wissen",
     "lockSystem": "Systeem vergrendelen",
     "unlockSystem": "Systeem ontgrendelen",
+    "keepSystem": "Systeem bewaren",
+    "unkeepSystem": "Systeem niet meer bewaren",
     "removeSystem": "Systeem verwijderen",
     "connectTo": "Verbinden met systeem…",
     "connectToHint": "Klik op het systeem waarmee je {{system}} wilt verbinden — Esc om te annuleren",
@@ -801,9 +1063,12 @@
     "connectToDone": "{{from}} verbonden met {{to}}",
     "removeSystems": "{{count}} systemen verwijderen",
     "removeOrphans": "Verweesde systemen verwijderen ({{count}})",
-    "removeOrphansConfirm": "{{count}} verweesd(e) systeem(en) verwijderen? Deze hebben geen geldige verbinding (geen, of alleen verbroken verbindingen). Thuis- en vergrendelde systemen blijven staan. Dit kan ongedaan worden gemaakt.",
+    "removeOrphansConfirm": "{{count}} verweesd(e) systeem(en) verwijderen? Deze hebben geen geldige verbinding (geen, of alleen verbroken verbindingen), of zijn door een verbroken verbinding van thuis afgesneden. Thuis-, vergrendelde en bewaarde systemen, en systemen die je watchlist noemt, blijven staan. Dit kan ongedaan worden gemaakt.",
+    "keyDeleteConfirmOne": "{{name}} verwijderen? Dit kan ongedaan worden gemaakt.",
+    "keyDeleteConfirmMany": "{{count}} systemen verwijderen? Dit kan ongedaan worden gemaakt.",
     "removeStranded": "Systemen zonder route naar thuis verwijderen ({{count}})",
-    "removeStrandedConfirm": "{{count}} systeem(en) zonder route terug naar {{home}} verwijderen? Thuis- en vergrendelde systemen blijven staan. Dit is een bulkverwijdering — ongedaan maken herstelt ze één voor één, en alleen de laatste 50 verwijderingen worden bewaard.",
+    "removeStrandedNoHome": "Systemen zonder route naar thuis verwijderen (stel eerst een thuis in)",
+    "removeStrandedConfirm": "{{count}} systeem(en) zonder route terug naar {{home}} verwijderen? Thuis-, vergrendelde en bewaarde systemen, en systemen die je watchlist noemt, blijven staan. Dit is een bulkverwijdering — ongedaan maken herstelt ze één voor één, en alleen de laatste 50 verwijderingen worden bewaard.",
     "addSystem": "Systeem toevoegen",
     "addAdjacent": "Aangrenzend toevoegen",
     "addAdjacentLoading": "Laden...",
@@ -817,7 +1082,22 @@
     "jumpRangeFrom": "Sprongbereik vanaf hier",
     "jumpCyno": "Cyno-sprong",
     "jumpRangeClear": "Sprongbereik wissen",
-    "copyName": "Systeemnaam kopiëren"
+    "copyName": "Systeemnaam kopiëren",
+    "copySystems": "Systemen kopiëren ({{count}})",
+    "copiedSystems": "Systemen gekopieerd: {{count}}. Plak ze met Ctrl+V in een andere kaart.",
+    "copySystemsFailed": "Kon de systemen niet kopiëren.",
+    "pasteSystems": "Systemen plakken",
+    "pastedSystems": "Geplakt. Nieuwe systemen: {{systems}}, verbindingen: {{connections}}, signatures: {{signatures}}.",
+    "pastedNothing": "Niets toe te voegen: deze kaart heeft alles wat je plakte al.",
+    "pasteSystemsFailed": "Kon de systemen niet plakken.",
+    "pasteSystemsNoRights": "Je rol mag geen systemen aan deze kaart toevoegen.",
+    "pasteUseKeys": "Je browser laat nexum het klembord niet lezen. Druk in plaats daarvan op Ctrl+V (Cmd+V op een Mac) op de kaart.",
+    "pasteNoSystems": "Geen gekopieerde systemen op het klembord. Klik eerst met rechts op systemen en kies Systemen kopiëren.",
+    "exportSystems": "Systemen exporteren ({{count}})…",
+    "importSystems": "Systemen importeren…",
+    "routeFromHere": "Route vanaf hier",
+    "stopRouteFromHere": "Niet meer vanaf hier routeren",
+    "routeToHere": "Route hierheen"
   },
   "customIntel": {
     "title": "Eigen intel",
@@ -837,6 +1117,65 @@
     "signInMore": "Log in om kills, signaturen, structures, activiteit, sovereignty en meer te bekijken.",
     "addSystemHere": "Hier een systeem toevoegen",
     "addSystemLimit": "Systeem toevoegen (limiet van {{max}} bereikt)"
+  },
+  "dscan": {
+    "title": "D-scananalyse",
+    "landingLink": "D-scananalyse",
+    "intro": "Plak een directionele scan of een lijst piloten uit local. Je krijgt een overzicht en een link die iedereen de komende 24 uur kan openen.",
+    "placeholder": "Plak hier een d-scan of local",
+    "analyse": "Analyseren",
+    "analysing": "Bezig met analyseren...",
+    "attachTo": "Koppelen aan {{system}}",
+    "newScan": "Nieuwe scan",
+    "loading": "Scan laden...",
+    "backToMap": "Terug naar de kaart",
+    "home": "Startpagina",
+    "shareLink": "Link naar deze scan",
+    "copyLink": "Link kopiëren",
+    "linkCopied": "Link gekopieerd",
+    "copyFailed": "Kon de link niet kopiëren",
+    "openInNewTab": "Openen in nieuw tabblad",
+    "kindDscan": "Directionele scan",
+    "kindLocal": "Local",
+    "scanned": "Gescand {{ago}}",
+    "filterLabel": "Tonen",
+    "filterAll": "Alles",
+    "filterOnGrid": "Op grid",
+    "filterOffGrid": "Buiten grid",
+    "onGridHint": "Op grid betekent binnen {{km}} km.",
+    "hullMass": "Rompmassa",
+    "noMassData": "Zonder massagegevens: {{n}}",
+    "total": "Totaal",
+    "nothingInRange": "Niets binnen dit bereik.",
+    "unknownGroup": "Onbekend",
+    "pilots": "Piloten",
+    "alliances": "Allianties",
+    "corps": "Corporations",
+    "notFound": "Niet gevonden",
+    "notFoundHint": "Niet gevonden namen",
+    "noAlliance": "Geen alliantie",
+    "systemSection": "D-scans",
+    "systemNone": "Geen scans in de afgelopen 24 uur.",
+    "summaryDscan": "Schepen: {{ships}} / objecten: {{total}}",
+    "summaryLocal": "Local: {{n}} piloten",
+    "sections": {
+      "ships": "Schepen",
+      "structures": "Structuren",
+      "deployables": "Deployables",
+      "drones": "Drones en fighters",
+      "other": "Overig"
+    },
+    "errors": {
+      "empty": "Niets om te analyseren. Plak eerst een d-scan of local-lijst.",
+      "unrecognised": "Dat lijkt niet op een d-scan of local-lijst.",
+      "tooMany": "Die tekst is te lang.",
+      "lookupFailed": "Kon die piloten nu niet opzoeken. Probeer het over een minuut opnieuw.",
+      "rateLimited": "Te veel scans. Wacht even en probeer het opnieuw.",
+      "failed": "Kon die tekst niet analyseren.",
+      "notFound": "Deze scan bestaat niet.",
+      "expired": "Deze scan is verlopen. Scans worden 24 uur bewaard.",
+      "loadFailed": "Kon deze scan niet laden."
+    }
   },
   "duration": {
     "seconds": "{{value}}s",
@@ -1212,7 +1551,39 @@
     "noKillsOnRecord": "Geen kills bekend.",
     "noKillsNpc": "Geen kills in de laatste 24 uur — {{count}} met alleen NPC's verborgen.",
     "showThem": "Toon ze",
-    "loadMore": "Meer laden ({{count}} resterend)"
+    "loadMore": "Meer laden ({{count}} resterend)",
+    "scopeLabel": "Kills tonen voor",
+    "scopeSystem": "Dit systeem",
+    "scopeMap": "Hele kaart",
+    "windowLabel": "Tijdvenster",
+    "window": {
+      "1h": "1 u",
+      "24h": "24 u",
+      "7d": "7 d"
+    },
+    "showingOf": "{{shown}} van {{total}} kills",
+    "tags": {
+      "gate": "Gate",
+      "hic": "HIC",
+      "dic": "Dictor",
+      "sb": "SB",
+      "npc": "NPC",
+      "solo": "Solo",
+      "ganked": "Gegankt",
+      "awox": "Awox",
+      "padding": "Padding"
+    },
+    "tagTips": {
+      "gate": "Gedood op een stargate",
+      "hic": "Er stond een heavy interdictor op de killmail",
+      "dic": "Er stond een interdictor op de killmail",
+      "sb": "Gedood door een smartbomb",
+      "npc": "Alleen NPC's op de killmail",
+      "solo": "Eén aanvaller",
+      "ganked": "Gedood door een gank: CONCORD stond op de killmail",
+      "awox": "Gedood door de eigen corp of alliantie",
+      "padding": "zKillboard markeert dit als padding: een waardeloze kill om statistieken op te krikken"
+    }
   },
   "labelsDialog": {
     "title": "Eigen labels",
@@ -1229,9 +1600,8 @@
     "tagline": "Wormgatketens karteren voor EVE Online",
     "demoNote": "◈ Interactieve demo — een vereenvoudigde voorvertoning. Log in voor signaturen, kill feeds, het bijhouden van verbindingen, activiteitsgeschiedenis en meer.",
     "cta": {
-      "continueAs": "Doorgaan als",
+      "logBackIn": "Opnieuw inloggen",
       "sessionExpired": "Sessie verlopen — klik op je portret om opnieuw in te loggen via EVE SSO.",
-      "switchChar": "Inloggen als een ander character",
       "secureLogin": "Veilige EVE SSO-login — er worden geen wachtwoorden opgeslagen. Alleen de identiteit van je character.",
       "loginAlt": "Inloggen met EVE Online",
       "joinDiscord": "Word lid van de Nexum-Discord"
@@ -1254,12 +1624,13 @@
       "about": "Over Nexum",
       "aboutMe": "Over mij",
       "techStack": "Techniek",
-      "faqs": "Veelgestelde vragen"
+      "faqs": "Veelgestelde vragen",
+      "desktop": "Alleen in de desktop-app"
     },
     "features": {
       "interactiveMap": {
         "title": "Interactieve kaart",
-        "desc": "Sleep systemen, teken verbindingen en stel per verbinding de klasse, het type en de status van het wormgat in. Met uitlijnen op een raster en een optionele minikaart."
+        "desc": "Sleep systemen, teken verbindingen, stel per verbinding de wormgatklasse / het type / de status in. Uitlijnen op raster en een optionele minikaart."
       },
       "seedRegion": {
         "title": "Een kaart vullen met een regio",
@@ -1278,8 +1649,8 @@
         "desc": "Doorzoekbare popover om het exacte wormgattype aan een verbinding toe te kennen. De snelle info over statics laat bij het zweven de klasse van de bestemming, de massa en de levensduur zien."
       },
       "multiSelect": {
-        "title": "Bulkbewerkingen met meervoudige selectie",
-        "desc": "Shift-klik om meerdere systemen of signaturen te selecteren, en ken ze vervolgens in één handeling een type toe, verwijder ze of geef ze een nieuwe naam."
+        "title": "Bulkacties met meervoudige selectie",
+        "desc": "Shift- of Cmd- / Ctrl-klik om meerdere systemen of signaturen te selecteren, en ken daarna in één handeling een type toe, verwijder of hernoem ze."
       },
       "pngExport": {
         "title": "PNG-export",
@@ -1319,7 +1690,7 @@
       },
       "crossMapSync": {
         "title": "Synchroniseren tussen kaarten",
-        "desc": "Staat hetzelfde systeem op meerdere kaarten? Zet dit aan en als je het op één kaart scant, worden de signaturen en anomalieën gekopieerd naar hetzelfde systeem op je andere kaarten — persoonlijke kaarten met je andere persoonlijke kaarten, corpkaarten met die van de corp. Niet-destructief: alleen ontbrekende gegevens worden toegevoegd en lege velden gevuld, nooit wordt iets overschreven of verwijderd."
+        "desc": "Staat hetzelfde systeem op meerdere kaarten? Zet dit aan en als je het op één kaart scant, worden de signaturen en anomalieën gekopieerd naar hetzelfde systeem op je andere kaarten. Persoonlijke kaarten synchroniseren met je andere persoonlijke kaarten (ook die van je alts), en corp- of alliancekaarten met andere van dezelfde soort waarop synchronisatie aanstaat. Alleen ontbrekende gegevens worden toegevoegd en lege velden gevuld, nooit wordt iets overschreven of verwijderd."
       },
       "realtime": {
         "title": "Samenwerken in realtime",
@@ -1331,15 +1702,15 @@
       },
       "rbac": {
         "title": "Toegang op basis van rollen",
-        "desc": "Vier niveaus — alleen lezen, bewerken, volledig en beheerder — bepalen wat er met corpkaarten mag. Persoonlijke kaarten blijven altijd van jou, los van je rol."
+        "desc": "Alleen lezen, bijdrager, bewerken, volledig en beheerder, plus alliancebeheerder op alliance-installaties. Een bijdrager houdt signaturen, anomalieën en structuren bij en brengt de keten in kaart door hem te vliegen, maar kan hem niet met de hand omgooien. Persoonlijke kaarten blijven altijd van jou, los van je rol."
       },
       "systemPanel": {
         "title": "Systeempaneel",
-        "desc": "Kaarten per systeem voor signaturen, structures, NPC-stations, notities, killboard en activiteitsgrafieken. Je kunt ze met slepen herschikken en de volgorde wordt per gebruiker bewaard."
+        "desc": "Kaarten per systeem voor signaturen, anomalieën, structuren, NPC-stations, notities, killboard, PvP-activiteit, d-scans en activiteitsgrafieken, met links naar Dotlan, zKillboard en anoik.is. De kaarten zijn te herschikken met slepen en neerzetten en worden per gebruiker bewaard."
       },
       "sigMgmt": {
         "title": "Signaturen beheren",
-        "desc": "Plak rechtstreeks uit de probe scanner. Nexum houdt per signatuur bij wanneer hij is aangemaakt en bijgewerkt, verwijdert automatisch signaturen die bij een nieuwe plakactie ontbreken, en ondersteunt het toekennen van een type aan een hele selectie."
+        "desc": "Plak rechtstreeks uit de probe scanner. Toont wie elke signatuur heeft gescand en hoe oud hij is, kan signaturen die bij een nieuwe plakactie ontbreken na een wachttijd verwijderen, en maakt nooit een dubbele signatuur als twee piloten tegelijk plakken. Kopieer vanuit elke rij een bladwijzernaam die klaar is om te plakken, in je eigen formaat of dat van de kaart."
       },
       "structImport": {
         "title": "Structures importeren",
@@ -1351,15 +1722,15 @@
       },
       "activityCharts": {
         "title": "Activiteitsgrafieken",
-        "desc": "Een voortschrijdende geschiedenis van 24 uur met sprongen, scheeps- en pod kills en NPC-kills per systeem, elk uur opgehaald uit ESI. De poller bewaart gegevens voor elk k-space-systeem — niet alleen voor die iemand heeft opengeklikt — dus de grafieken zijn direct gevuld als je een nieuw systeem bekijkt."
+        "desc": "Doorlopende geschiedenis van 24 uur met sprongen, schip- / pod-kills en NPC-kills per systeem, elk uur via ESI opgehaald voor elk k-space-systeem. Toon ze gestapeld in je eigen volgorde, of gecombineerd op één set assen met exacte waarden bij aanwijzen."
       },
       "sovStation": {
-        "title": "Sovereignty- en stationgegevens",
-        "desc": "Live sov-informatie over alliance, corp en faction plus de diensten van NPC-stations, met acties om in het spel een waypoint of bestemming te zetten."
+        "title": "Soevereiniteits- en stationsgegevens",
+        "desc": "Live sov van alliance / corp / factie met de ADM van de hub en het volgende kwetsbaarheidsvenster, plus diensten van NPC-stations, met acties voor waypoint en bestemming in het spel."
       },
       "killboard": {
         "title": "Killboard-paneel",
-        "desc": "Recente zKillboard-activiteit per systeem, met kills tegen alleen NPC's standaard verborgen (aan te zetten). Rijen kleuren rood als er een vijandige partij in de keten zit of als een blauwe sneuvelt; blauw als een vriend scoort of een vijand sterft. Recente kills komen ook als uitgelichte systemen op de kaart naar boven."
+        "desc": "Recente kills van zKillboard en de live feed voor een systeem of je hele kaart, over het afgelopen uur, de afgelopen dag of week. Elke kill krijgt een label als hij op een gate gebeurde of als er een HIC, dictor of smartbomb bij betrokken was. NPC-kills zijn standaard verborgen. Rijen kleuren rood als er een vijand bij betrokken is of een blauwe sneuvelt, en blauw als een vriend scoort."
       },
       "effectDigest": {
         "title": "Overzicht van effecten in de keten",
@@ -1370,8 +1741,8 @@
         "desc": "Je EVE-contactlijst (persoonlijk, corp en alliance — bij het inloggen via ESI opgehaald en desgewenst opnieuw op te halen) voedt een visuele laag over de hele keten. Sov-houders krijgen inline P/C/A-standingpillen; structures die via hun EVE structure-ID zijn herkend kleuren naar de standing van de eigenaar-corp; systeemnodes van sov-houders krijgen een kleurenhalo, zodat vijandig gebied op de kaart opvalt."
       },
       "scout": {
-        "title": "Scout-verbindingen",
-        "desc": "De openbare Eve-Scout-verbindingen van Thera en Turnur komen in de zijbalk terecht, zodat je direct naar bekende gaten kunt springen."
+        "title": "Thera- en Turnur-verbindingen",
+        "desc": "De openbare Thera- en Turnur-verbindingen van Eve-Scout met beide signatuur-ID's en de route via de hub. Zet ze met één klik op je kaart (gaten die eve-scout niet meer vermeldt worden opgeruimd), en meld er een als ingestort zodat de routeplanning hem niet meer gebruikt."
       },
       "a0": {
         "title": "A0-zonnen vinden",
@@ -1395,11 +1766,11 @@
       },
       "discordNotif": {
         "title": "Discord-meldingen",
-        "desc": "Stuur de keteninformatie van je corp naar een Discord-kanaal, zodat meldingen aankomen ook als niemand het tabblad in de gaten houdt. Het gebeurt op de server bij een inkomende K162 of een nieuwe wormgatverbinding, alleen voor corpkaarten. Beheerders filteren in het beheerpaneel welke regio's en kaarten melden. Het is best-effort en houdt rekening met rate limits; bulkacties zoals het vullen van een regio spammen het kanaal nooit."
+        "desc": "Stuur ketenintel naar een Discord-kanaal zodat meldingen aankomen, ook als niemand naar het tabblad kijkt: nieuwe verbindingen en K162's, nieuwe k-space-uitgangen met hun route, kills in de keten en speciale kills, gaten die end-of-life gaan, en nieuwe Thera- en Turnur-gaten. Beheerders kiezen welke kaarten en regio's posten."
       },
       "routePlanner": {
         "title": "Routeplanner",
-        "desc": "Een BFS op de server over stargates plus je live keten, zodat een route via een wormgatsprong één klik is."
+        "desc": "Kies twee willekeurige systemen en krijg een route via stargates, je wormgatketens, Thera, Turnur en Ansiblex-bruggen. Vind systemen via de alias die je ze gaf, en bewaar de routes die je vaak vliegt."
       },
       "locationTracking": {
         "title": "Locatie bijhouden",
@@ -1423,7 +1794,7 @@
       },
       "killHighlights": {
         "title": "Recente kills uitgelicht",
-        "desc": "Systemen met kills in het afgelopen uur krijgen een kleurenhalo, zodat je verse activiteit in de hele keten in één oogopslag ziet."
+        "desc": "Systemen met kills krijgen een zwaard op de kaart met hun aantal kills van de afgelopen 24 uur, fel als er dit uur gevochten is, en een gekleurde gloed voor verse activiteit in de hele keten."
       },
       "userStats": {
         "title": "Venster met gebruikersstatistieken",
@@ -1438,8 +1809,8 @@
         "desc": "De startpagina toont een niet-bewerkbare demokaart, zodat bezoekers zien wat de tool doet voordat ze inloggen."
       },
       "sidebar": {
-        "title": "Invouwbare zijbalk",
-        "desc": "Kaartopties, Verbindingen, Nabijheidsmeldingen, Verouderde systemen laten vervagen en Sneltoetsen vouwen allemaal los van elkaar open en dicht. De stand per sectie wordt per browser bewaard in localStorage."
+        "title": "Kies je panelen",
+        "desc": "Elke sectie van de zijbalk en elk systeempaneel kan worden ingeklapt, herschikt of helemaal uitgezet. Je keuzes worden in je account bewaard en volgen je naar een andere computer."
       },
       "colorVision": {
         "title": "Modi voor kleurenblindheid",
@@ -1463,7 +1834,91 @@
       },
       "jumpPlanner": {
         "title": "Sprongplanner",
-        "desc": "Plan een capital-sprongroute met meerdere stappen tussen twee willekeurige low/null-systemen. Kies een scheepsklasse en je skills, kies de minste sprongen of de minste brandstof, en zie de route op de kaart met lichtjaren per stap en een schatting van de isotopen. Je routes bewaren en opnieuw laden kan ook."
+        "desc": "Plan een capital-sprongroute met meerdere stappen tussen twee willekeurige low/null-systemen. Kies een scheepsklasse en je skills, kies de minste sprongen of de minste brandstof, en zie de route met lichtjaren per stap, een schatting van de isotopen, jump fatigue en de reactivatietimer. Vermijd systemen, voeg waypoints toe, gebruik regionale gates en bewaar je routes."
+      },
+      "addConnect": {
+        "title": "Toevoegen en verbinden in één stap",
+        "desc": "Klik met rechts op een systeem om in één keer een verbonden systeem toe te voegen, of kies Verbinden met systeem en klik op het andere uiteinde. Het systeem waar je nu bent wordt als eerste aangeboden als je er een toevoegt, en een Onbekend-placeholder markeert een gat dat je nog niet hebt geïdentificeerd."
+      },
+      "mapGlance": {
+        "title": "De kaart in één oogopslag",
+        "desc": "Verbindingen tonen hun status op de lijn zelf: frigate-gaten zijn gestippeld, verminderde en kritieke gaten hebben een gekleurde kern, en de scheepsgrootte staat naast het type. Elk systeem laat zien hoeveel ervan gescand is, statics zijn ook in compacte modus zichtbaar, en als je over een k-space-systeem beweegt zie je hoeveel gate-sprongen het van je af ligt."
+      },
+      "regionBorders": {
+        "title": "Regiogrenzen",
+        "desc": "Systemen met een stargate naar een andere regio krijgen een klein label met de naam ervan, zodat je ziet waar je via een keten naar Providence of Curse kunt oversteken zonder het buursysteem toe te voegen. Standaard uit; zet het aan in Systeemopties."
+      },
+      "layoutTools": {
+        "title": "Indelingshulpmiddelen",
+        "desc": "Indeling opruimen schikt systemen in de vorm van hun echte regio's. Ontwarren trekt verbonden systemen samen in nette rijen en kolommen. Gates opnieuw indelen maakt van wormgatlijnen die eigenlijk stargates zijn gate-verbindingen. Vergrendelde systemen blijven staan waar je ze neerzette."
+      },
+      "flagPresets": {
+        "title": "Markeringsvoorinstellingen voor verbindingen",
+        "desc": "Sla een icoon, kleur en naam op als voorinstelling en pas die met één klik toe op een verbinding. Corps en alliances kunnen een standaardset voor iedereen publiceren."
+      },
+      "mapBackup": {
+        "title": "Import en volledige back-ups",
+        "desc": "Haal een kaart over uit Pathfinder (aliassen, intel-markeringen, massa en end-of-life komen mee) of uit Tripwire (experimenteel, met signaturen en systeemnotities). Exporteer een volledige JSON-back-up met signaturen, anomalieën, structuren en de massa en levensduur van elk gat, en importeer die terug als exacte kopie die van jou is."
+      },
+      "jumpConfirm": {
+        "title": "Sprongen vullen het gat in",
+        "desc": "Als je springt, zoekt nexum uit door welke signatuur je ging en vult in waar die heen leidt; er wordt alleen gevraagd als er meer dan één kan passen. De bijgewerkte bladwijzernaam van het gat komt op je klembord, klaar om in het spel te plakken. Kloonsprongen en pod-doden tekenen geen valse verbindingen."
+      },
+      "sharing": {
+        "title": "Kaarten delen",
+        "desc": "Deel een kaart met andere personages, je corp of je alliance, of maak een alleen-lezen link die iedereen zonder account kan openen, met een vervaldatum en een keuze wat gasten zien. Gedeelde kaarten laten zien van wie ze zijn, en een kaart die je niet gebruikt kun je verlaten of verbergen."
+      },
+      "mapHistory": {
+        "title": "Kaartgeschiedenis",
+        "desc": "Elke wijziging aan de opbouw van een kaart wordt vastgelegd met wie hem deed: systemen, verbindingen, signaturen, ketens, instellingen, delen en samenvoegingen. 30 dagen bewaard en in te zien door de eigenaar en beheerders van de kaart via de kaartzijbalk."
+      },
+      "dscan": {
+        "title": "D-scan- en local-analyse",
+        "desc": "Plak een directional scan voor schepen gegroepeerd op klasse en romp, een on-grid- / off-grid-filter, structuren met hun afstand en de totale massa op de scan. Plak local chat voor piloten gegroepeerd op alliance en corp. Elke scan krijgt een link die iedereen 24 uur lang kan openen, en scans die aan een systeem gekoppeld zijn verschijnen in het paneel ervan. Inloggen niet nodig."
+      },
+      "pvpForecast": {
+        "title": "PvP-activiteitsvoorspelling",
+        "desc": "Voor elk systeem 24 balken die laten zien hoe druk elk komend uur op die dag van de week meestal is, op basis van de laatste 90 dagen van zKillboard, met het drukste uur bij naam en een live telling van de laatste 24 uur. Tijden staan in je eigen tijdzone. Werkt ook in wormgatruimte."
+      },
+      "holeState": {
+        "title": "Massa en levensduur tijdens het scannen",
+        "desc": "Leg de massa (vol, onder 50%, onder 10%) en levensduur (tot verlopen) van een gat direct vast in de signaturenlijst, nog voordat iemand erdoor gesprongen is. Stel het in aan één kant en de andere kant en de lijn op de kaart lopen gelijk."
+      },
+      "siteDetails": {
+        "title": "Sitedetails in één oogopslag",
+        "desc": "Relic- en data-rijen laten zien of de site gevechts-NPC's spawnt, event-datasites tonen een vinkje voor veilig warpen, ghost sites zijn een eigen type met hun niveau uit de scan, en Drifter-gaten vullen hun eigen bestemming in."
+      },
+      "chainExits": {
+        "title": "Ketenuitgangen",
+        "desc": "Een lijst in de werkbalk met elk k-space-systeem met een open wormgat in je keten, met de route ernaartoe en naar je favoriete systemen via de uitgang die je zou nemen. Krijg een melding in de app of in Discord als er een nieuwe uitgang verschijnt: alleen high-sec, low-sec en beter, of elke k-space."
+      },
+      "closestSystems": {
+        "title": "Dichtstbijzijnde systemen",
+        "desc": "Een zijpaneel met hoe ver handelshubs en je eigen lijst met systemen weg zijn, geteld via gates, je wormgatketens, Thera en Turnur. Het kan elke kaart gebruiken die je kunt zien of alleen de open kaart, en elke wormgatstap noemt de kaart waar hij vandaan komt."
+      },
+      "clones": {
+        "title": "Kloonpaneel",
+        "desc": "Je medische kloon en jump clones met het systeem waar elk zich bevindt, hun implantaten, en knoppen om de bestemming of een waypoint in te stellen. Vereist de clones-scope."
+      },
+      "pilotsOnline": {
+        "title": "Pilots online",
+        "desc": "Op corp- en alliance-installaties zie je wie in je organisatie de afgelopen minuten actief was, waarin ze vliegen en waar. Iedereen kan de eigen aanwezigheid verbergen."
+      },
+      "announcer": {
+        "title": "Spraakomroeper",
+        "desc": "Gesproken meldingen terwijl je vliegt, van een stem die op je eigen apparaat draait: low-sec en null-sec binnen bereik, incursions, recente kills in de buurt, personages die verbinden, en nieuwe ketens die anderen hebben toegevoegd. Experimenteel, alleen in het Engels. Uit tot je hem aanzet."
+      },
+      "desktopAlerts": {
+        "title": "Bureaublad- en geluidsmeldingen",
+        "desc": "Bureaubladmeldingen en geluiden voor kills in je keten, gaten die end-of-life gaan, nieuwe k-space-uitgangen, treffers op je volglijst en dreigingen in de buurt, elk apart aan te zetten met één volumeregeling. Alleen nieuwe dingen geven een melding, nooit twee keer hetzelfde."
+      },
+      "multiDestination": {
+        "title": "Bestemming voor al je personages",
+        "desc": "Stel in één keer een bestemming in of voeg een waypoint toe voor elk online personage op je account. Elk personage plant zijn eigen route vanaf waar het is, en je ziet per personage wat er gebeurde."
+      },
+      "panelLayout": {
+        "title": "Paneelindelingen",
+        "desc": "Zet de panelen onder of naast de kaart, verdeel ze over maximaal drie kolommen waarvan je de breedte kunt aanpassen, en kies Ruim, Compact of Dicht als afstand. Verberg panelen die je niet gebruikt, maak ze los als vensters, en je indeling volgt je account naar elk apparaat."
       }
     },
     "corpFeatures": {
@@ -1480,8 +1935,8 @@
         "desc": "Een apart niveau alliance_admin beheert alliancekaarten en de rol van elk lid in de hele alliance — een superset van de corpbeheerder. Elke corp binnen de alliance kan nog steeds eigen corp-private kaarten houden, zonder dat er een CORP_ID-lijst nodig is."
       },
       "adminDash": {
-        "title": "Beheerdersdashboard",
-        "desc": "Een eigen /admin-pagina met vier tabbladen: Gebruikers, Kaarten, Rapporten en Auditlogboek. Beheerders komen er via de knop Beheer in de werkbalk."
+        "title": "Beheerdashboard",
+        "desc": "Een eigen /admin-pagina met tabbladen voor Gebruikers, Toegang, Kaarten, Rapporten, Auditlogboek, Discord, Markeringsvoorinstellingen en Standaardindeling. Beheerders komen er via de knop Beheer in de werkbalk."
       },
       "userMgmt": {
         "title": "Gebruikersbeheer",
@@ -1518,6 +1973,22 @@
       "accessControl": {
         "title": "Toegangscontrole voor gebruikers",
         "desc": "Bepaal wie er naast je .env-kern kan inloggen: een toegangslijst in de database (gevuld vanuit CORP_ID/ALLIANCE_ID) die je in het beheergedeelte onderhoudt, het optioneel automatisch toelaten van vriendelijke corps en alliances op basis van de standing in het spel (+5/+10), en een standings-overzicht dat je contacten per band groepeert. Sessies worden live opnieuw gecontroleerd, dus wie de toegang verliest — of een pilot die een toegelaten corp verlaat — wordt uitgelogd."
+      },
+      "invites": {
+        "title": "Uitnodigingen met een rol",
+        "desc": "Zet een piloot op de toegangslijst nog voordat hij ooit heeft ingelogd en kies de rol waarmee hij binnenkomt. De knop Uitnodiging mailen opent een kant-en-klare EVE-mail in je eigen client. DEFAULT_USER_ROLE bepaalt de rol waarmee alle anderen beginnen."
+      },
+      "orgDefaults": {
+        "title": "Standaarden voor de organisatie",
+        "desc": "Leg je eigen paneelindeling vast als startindeling die nieuwe leden overnemen, en publiceer een standaardset markeringsvoorinstellingen voor verbindingen voor iedereen."
+      },
+      "orgBranding": {
+        "title": "Je eigen logo",
+        "desc": "Een installatie voor een corp of alliance toont het logo ervan boven de inlogknop op de voorpagina, en naast het nexum-logo in de werkbalk."
+      },
+      "prebuiltImages": {
+        "title": "Kant-en-klare images",
+        "desc": "Elke release wordt als direct bruikbare images gepubliceerd op GitHub Container Registry, dus bijwerken is een docker compose pull. Back-up- en herstelscripts kunnen overweg met meerdere installaties op één host."
       }
     },
     "forCorpsBody": "Zet Nexum neer als een gedeelde installatie voor je corp of alliance. Leden krijgen in één tool ketenkaarten die voor de corp zichtbaar zijn en eigen persoonlijke kaarten, met rechten per rol, beheergereedschap en activiteitsrapporten per character.",
@@ -1546,6 +2017,10 @@
         "q": "Zijn mijn gegevens veilig?",
         "a": "Nexum ziet je EVE-wachtwoord nooit — het inloggen gaat volledig via EVE SSO van CCP. Het enige dat wordt bewaard is de identiteit van je character en de kaarten die je maakt. Je kaartgegevens staan in een privédatabase en worden met niemand gedeeld. Dat gezegd: gebruik Nexum niet voor de topgeheime invasieroute van je alliance — geen enkele tool op het internet vervangt goede operationele veiligheid."
       },
+      "clipboard": {
+        "q": "Leest de desktop-app mijn klembord?",
+        "a": "Alleen als je in de desktop-app \"Scans plakken vanaf het klembord\" aanzet. Dat staat standaard uit, en de website ziet alleen wat je er zelf in plakt. Zelfs dan telt alleen een kopie uit EVE: de app controleert of EVE het venster op de voorgrond was, dus wat je in een browser, chat-app of cryptowallet kopieert wordt nooit gebruikt (op Windows wordt het niet eens gelezen). Uit een kopie in EVE neemt hij alleen probe-scannerresultaten en d-scans; de rest wordt meteen weggegooid, nooit bewaard of verstuurd. De app wijzigt je klembord nooit. Het enige wat Nexum er ooit op zet, is na een sprong de nieuwe bladwijzernaam van een wormhole, klaar om in het spel te plakken. Komt een walletadres dat je plakt ooit anders uit, dan is dat malware op je pc, niet Nexum: laat hem nakijken."
+      },
       "reportBugs": {
         "q": "Kan ik bugs melden, feedback geven en functies voorstellen?",
         "a": "Absoluut. Het project is open source op <gh>GitHub</gh> — open een issue voor bugs of ideeën, of stuur een pull request in als je je dapper voelt. Feedback via in-game mail naar het character achter dit account werkt ook, als GitHub niets voor je is."
@@ -1567,7 +2042,58 @@
         "a": "Liever niet, nee. Ik doe dit niet voor de ISK, dus hou het en koop er iets van om in opgeblazen te worden of om iemand anders mee op te blazen!"
       }
     },
-    "footer": "EVE Online en het EVE-logo zijn geregistreerde handelsmerken van CCP hf. Alle rechten wereldwijd voorbehouden. Nexum is een tool van derden en is niet verbonden met of goedgekeurd door CCP hf. · <license>Licentie en EVE IP-vermelding</license>"
+    "footer": "EVE Online en het EVE-logo zijn geregistreerde handelsmerken van CCP hf. Alle rechten wereldwijd voorbehouden. Nexum is een tool van derden en is niet verbonden met of goedgekeurd door CCP hf. · <license>Licentie en EVE IP-vermelding</license>",
+    "desktopBody": "Nexum bestaat ook als desktop-app voor Windows en Linux. Het is dezelfde Nexum, met je login, kaarten en instellingen, plus functies die een browser niet kan bieden: de app kan EVE's eigen logbestanden op je computer lezen en boven het spel blijven. Alles in dit deel vraagt de desktop-app; alles hierboven werkt in beide.",
+    "desktopFeatures": {
+      "logJumps": {
+        "title": "Directe sprongvolging",
+        "desc": "Leest het Local-chatlog van EVE en verplaatst je op de kaart zodra je springt, seconden voordat ESI het meldt. ESI bevestigt nog steeds elke stap. Je andere ingelogde karakters bewegen op dezelfde manier."
+      },
+      "intelMap": {
+        "title": "Intel op je kaart",
+        "desc": "Volg je intelkanalen. Noemt een melding een systeem op je kaart, dan pulseert het rood, met geluid. Kies zelf hoe sterk en hoe lang."
+      },
+      "intelFeed": {
+        "title": "Intelfeed",
+        "desc": "Al je intelkanalen in één feed in de zijbalk, met hoeveel sprongen elk gemeld systeem van je af is. Zet kanalen aan en uit, klik op een systeem om het op de kaart te vinden, of rechtsklik voor bestemming of waypoint."
+      },
+      "threatReported": {
+        "title": "Dreiging gemeld",
+        "desc": "Intel binnen je nabijheidsbereik geeft een waarschuwing, kan worden voorgelezen en laat Nexum knipperen in de taakbalk terwijl je speelt. Een \"clr\" heft hem op."
+      },
+      "scanPaste": {
+        "title": "Scans plakken",
+        "desc": "Kopieer probe-scannerresultaten in EVE en ze komen in het geselecteerde systeem; kopieer een d-scan en hij opent in de analyse. Zonder alt-tab. Uit tot je het aanzet. Het neemt alleen kopieën uit de EVE-client: wat je in een andere app kopieert (browser, chat, wachtwoordmanager, wallet) wordt genegeerd, alles wat geen scan is wordt weggegooid zonder opgeslagen of verstuurd te worden, en de app verandert je klembord nooit."
+      },
+      "onTop": {
+        "title": "Altijd bovenop",
+        "desc": "Houd Nexum boven de EVE-client en toon of verberg het overal met Alt+Shift+N."
+      },
+      "native": {
+        "title": "Systeemmeldingen en systeemvak",
+        "desc": "De waarschuwingen van Nexum komen als systeemmeldingen, en de app blijft draaien vanuit het systeemvak."
+      },
+      "menuBar": {
+        "title": "Menubalk",
+        "desc": "Instellingen, zoom, volledig scherm en alle desktopopties in een echte menubalk."
+      },
+      "anyServer": {
+        "title": "Jouw server of de onze",
+        "desc": "Gebruikt standaard eve-nexum.com. Draai je je eigen Nexum? Stel het in bij Instellingen."
+      }
+    },
+    "desktopSoon": "Binnenkort",
+    "desktopSoonBody": "De Nexum-desktop-app voor Windows en Linux: directe sprongvolging uit de logs van EVE, intelkanalen op je kaart, dreigingswaarschuwingen en meer.",
+    "desktopSoonLink": "Bekijk wat hij toevoegt",
+    "desktopOut": "Nu beschikbaar",
+    "desktopDownloadLink": "Downloaden",
+    "desktopMacNote": "macOS: de app is nog niet ondertekend, dus voer na installatie één keer dit uit in Terminal:",
+    "desktopAllDownloads": "Alle downloads (.deb, .rpm) en release-opmerkingen",
+    "desktopWinNote": "Windows: de knop opent Nexum in de Microsoft Store, die het zonder waarschuwing installeert en up-to-date houdt.",
+    "desktopHeroTitle": "Nexum is nu een desktop-app",
+    "desktopHeroBody": "Een enorme stap voor verkenning: je sprongen vastgelegd uit de eigen logs van EVE zodra ze gebeuren, je intelkanalen op de kaart, dreigingsmeldingen met geluid en stem, een overlay boven het spel, en scans die geplakt worden zodra je ze kopieert. Gratis, voor Windows en Linux.",
+    "desktopHeroMore": "Bekijk alles wat ze toevoegt",
+    "desktopWinInstaller": "Of download het installatieprogramma (niet ondertekend: Windows kan zeggen dat het je pc heeft beschermd; kies Meer informatie, dan Toch uitvoeren)."
   },
   "language": {
     "label": "Taal"
@@ -1584,9 +2110,39 @@
     "lessThan24h": "< 24u",
     "lessThan4h": "< 4 uur",
     "lessThan1h": "< 1 uur",
-    "broken": "Verbinding verbroken — de wormgat-signatuur is verwijderd (gat ingestort)"
+    "broken": "Verbinding verbroken — de wormgat-signatuur is verwijderd (gat ingestort)",
+    "showInfo": "Info van deze verbinding tonen",
+    "hideInfo": "Klik om in te klappen"
+  },
+  "mapKey": {
+    "title": "Kaartlegenda",
+    "close": "Kaartlegenda sluiten",
+    "lifetime": "Levensduur",
+    "fresh": "Wormhole met meer dan een dag te gaan, of waarvan de levensduur onbekend is.",
+    "lessThan24h": "Minder dan een dag te gaan.",
+    "lessThan4h": "Minder dan 4 uur te gaan, telt af.",
+    "lessThan1h": "Minder dan een uur te gaan, telt af.",
+    "expired": "Volgens de klok van nexum is de tijd om. De klok start wanneer het gat in kaart wordt gebracht en gaat uit van de volledige levensduur van het type, dus een laat gevonden gat kan eerder sluiten dan aangegeven.",
+    "expiredKept": "Op deze kaart blijft het staan tot iemand de signature verwijdert (Verouderde wormgaten automatisch verwijderen staat uit).",
+    "expiredCutNow": "Op deze kaart wordt het meteen doorgeknipt en worden de signatures verwijderd.",
+    "expiredCutAfter": "Op deze kaart wordt het {{time}} later doorgeknipt en worden de signatures verwijderd (Uitsteltijd na instorten).",
+    "broken": "Doorgeknipt: de signature is verwijderd, of de tijd van het gat is om. Blijft staan zodat de keten te volgen is, maar telt niet mee voor routes. Komt terug als een signature het weer onderbouwt of iemand erdoor springt. „Verweesde systemen verwijderen” ruimt systemen op die alleen nog zulke verbindingen hebben.",
+    "massSize": "Type, grootte en massa",
+    "type": "Wormholetype en het grootste schip dat erdoor kan. S en M zijn gemarkeerd, omdat ze beperken wat je kunt meenemen.",
+    "frigate": "Korte streepjes: gat alleen voor fregatten.",
+    "massStable": "Massa gemeld als meer dan de helft.",
+    "massHalf": "Minder dan de helft van de massa over (oranje kern).",
+    "massCritical": "Minder dan 10% van de massa over (rode kern).",
+    "other": "Andere verbindingen",
+    "gate": "Stargate.",
+    "jumpgate": "Ansiblex-jumpbridge.",
+    "cyno": "Cyno-jumproute, met de afstand. De stippen tonen welke scheepsklassen het halen met jouw Jump Drive Calibration.",
+    "watch": "Gloed: komt overeen met je volglijst.",
+    "flag": "Gemarkeerd door je corp of alliantie. Beweeg erover voor de notitie.",
+    "highlight": "Verbindingen van het systeem waar je over beweegt of dat je hebt geselecteerd."
   },
   "mapNode": {
+    "kept": "Bewaren: opruimacties laten dit systeem met rust",
     "a0Sun": "A0-zon",
     "altLastKnown": "(laatst bekend)",
     "characterFallback": "Character {{id}}",
@@ -1602,8 +2158,14 @@
     "jumpsFrom_other": "{{count}} sprongen vanaf {{origin}}",
     "jumps_one": "{{count}} sprong",
     "jumps_other": "{{count}} sprongen",
-    "killsTooltip": "{{ships}} schip · {{pods}} pod kills dit uur",
-    "killsTooltipHint": "Uurtelling van CCP · killmail staat misschien nog niet op zKillboard",
+    "killsTooltip": "{{ships}} · {{pods}} vernietigd dit uur",
+    "killShips_one": "{{count}} schip",
+    "killShips_other": "{{count}} schepen",
+    "killPods_one": "{{count}} pod",
+    "killPods_other": "{{count}} pods",
+    "kills24h_one": "{{count}} spelerkill in de afgelopen 24 u",
+    "kills24h_other": "{{count}} spelerkills in de afgelopen 24 u",
+    "killsTooltipHint": "Uit de live-killfeed en de uurlijkse cijfers van CCP",
     "recentKill": "Kill {{ago}}m geleden ({{value}} ISK)",
     "scanned": "{{scanned}} van {{total}} signaturen gescand",
     "scoutConnectionsMulti": "{{names}}-verbindingen",
@@ -1693,7 +2255,13 @@
       "evNewChain": "Nieuwe keten toegevoegd door anderen",
       "threshold": "\"Binnen bereik\" gebruikt de drempel van Nabijheidsmeldingen.",
       "experimental": "Experimentele functie",
-      "delayNote": "De stem kan tot 5 seconden achterlopen. De eerste keer duurt langer."
+      "delayNote": "De stem kan tot 5 seconden achterlopen. De eerste keer duurt langer.",
+      "downloadSize": "Bij het eerste gebruik wordt de stem gedownload, ongeveer {{mb}} MB (eenmalig).",
+      "evIntel": "Nieuwe intel",
+      "desktopAlwaysOn": "Altijd aan in de desktop-app; intel wordt ook met deze stem voorgelezen. Hier dempen.",
+      "voiceOn": "Stem",
+      "voiceVolume": "Stemvolume — {{pct}}%",
+      "evWatchedAnyRange": "Gevolgde piloten in intel, op elke afstand"
     },
     "bookmarkHelp": "Klik op een rij met een wormgat-signatuur op het kopieerpictogram voor een kant-en-klare bookmarknaam, en plak die in de bookmark in het spel. Stel de naam samen met deze tokens:",
     "browserNotifications": "Browsermeldingen",
@@ -1719,6 +2287,8 @@
     "compact": "Compact",
     "connectionStyle": "Stijl van verbindingen",
     "connectionThickness": "Dikte van verbindingen",
+    "linkSigIds": "Sig-ID's op verbindingen",
+    "confirmKeyDelete": "Verwijderen met Delete/Backspace bevestigen",
     "copyFailed": "Kopiëren mislukt — selecteer en kopieer handmatig",
     "copyLink": "Link kopiëren",
     "corpSkipKspace": "K-space niet bijhouden (corp/alliance)",
@@ -1757,7 +2327,8 @@
       "shipKills": "Scheepskills",
       "podKills": "Pod kills",
       "npcKills": "NPC-kills",
-      "jumps": "Sprongen"
+      "jumps": "Sprongen",
+      "pilot": "Gevolgde piloot"
     },
     "hidePresence": "Mijn aanwezigheid verbergen",
     "hidePresenceHint": "Anderen die deze kaart bekijken zien niet waar je bent. Je eigen je-bent-hier-markering blijft gewoon staan, en dit staat los van het bijhouden van sprongen.",
@@ -1819,13 +2390,20 @@
     "notifProximity": "Dreigingen in de buurt",
     "notifWatchlist": "Overeenkomst in volglijst",
     "notifExits": "K-space-uitgangen",
+    "notifKills": "Kills op de kaart",
+    "notifEol": "End-of-life-gaten",
     "notifExitsMinSec": "Melden bij uitgangen van",
     "notifExitsOff": "Uit — nooit melden",
     "notifExitsHiSec": "Alleen high-sec",
     "notifExitsLowSec": "Low-sec en beter",
     "notifExitsAny": "Elke k-space",
     "notifExitsHint": "Meldt één keer als er een uitgang van minstens deze beveiliging in de keten verschijnt. Staat standaard uit.",
-    "notifVolume": "Volume van meldingen en omroeper — {{pct}}%",
+    "notifKillsWhich": "Welke kills",
+    "notifKillsSpecial": "Alleen speciale kills",
+    "notifKillsBillion": "1 mld+ ISK",
+    "notifKillsAll": "Elke kill die op de kaart oplicht",
+    "notifKillsHint": "Speciaal betekent een verloren capital, 1 mld+ ISK, of een dictor, HIC of smartbomb op de killmail. End-of-life-meldingen komen als iemand anders een gat op deze kaart op minder dan 4 uur of minder dan 1 uur zet.",
+    "notifVolume": "Geluidsvolume — {{pct}}%",
     "openOptions": "Kaartopties",
     "optimizeConnections": "⟳ Verbindingen optimaliseren",
     "panelBelow": "Onder de kaart",
@@ -1846,6 +2424,12 @@
       "west": "Links (west)",
       "north": "Boven (noord)"
     },
+    "placementPattern": "Plaatsingspatroon",
+    "placementPatternOptions": {
+      "clockwise": "Met de klok mee",
+      "flower": "Bloem (experimenteel)"
+    },
+    "placementPatternFlowerHint": "Experimenteel: nieuwe systemen komen in de volgende kolom, eerst op gelijke hoogte, dan erboven, dan eronder, afwisselend naar buiten. De richting volgt de plaatsingsrichting hierboven.",
     "position": "Positie",
     "poweredBy": "Mogelijk gemaakt door",
     "proximityHint": "Geef een signaal als een incursion-, insurgency- of vijandig sov-systeem binnen bereik van je huidige locatie ligt.",
@@ -1863,16 +2447,28 @@
     "revoke": "Intrekken",
     "revokeShareFailed": "Sharelink intrekken mislukt",
     "routeHint": "Kortste: het minste aantal sprongen, ongeacht de beveiliging. Veiligste: voorkeur voor high-sec, met een omweg door low/null alleen als er geen high-sec-route is.",
+    "routeSaferHint": "Gevaar mijden: minste sprongen, maar gaat om systemen met spelerkills in het afgelopen uur heen. Strengheid bepaalt hoe ver het omrijdt.",
     "routeIncludeAnsiblex": "Ansiblex jump gates meenemen",
+    "routeAvoidEol": "End-of-life-gaten vermijden",
     "routeIncludeThera": "Thera-verbindingen meenemen",
     "routeIncludeTurnur": "Turnur-verbindingen meenemen",
     "routeIncludeWormholes": "Wormgatketen meenemen",
     "routePreference": "Routevoorkeur",
     "routeSecure": "Veiligste",
+    "routeSafer": "Gevaar mijden",
     "routeShortcutNote": "Routes via een wormgat, Thera, Turnur of jump gate kun je niet als bestemming of waypoint in het spel instellen — rechtsklik in plaats daarvan een k-space-systeem in de route om er een naartoe te zetten.",
+    "routeAvoid": "Systemen vermijden",
+    "routeAvoidAdd": "Systeem toevoegen om te vermijden",
+    "routeAvoidRemove": "{{name}} verwijderen",
+    "routeAvoidHint": "Routes in nexum (dichtstbijzijnde systemen, routeplanner, aantal sprongen) gaan nooit door deze systemen. De autopilot van EVE houdt in het spel een eigen vermijdlijst bij.",
+    "waypointSendTo": "Bestemming gaat naar",
+    "waypointSendToMe": "Dit personage",
+    "waypointSendToAllOnline": "Alle ingelogde personages",
+    "waypointSendToHint": "Geldt overal voor Bestemming instellen en Waypoint toevoegen. Elk personage plant zijn eigen route vanaf waar het is; niet-ingelogde personages worden overgeslagen.",
     "routeShortest": "Kortste",
     "sections": {
       "mapOptions": "Kaartopties",
+      "appearance": "Weergave",
       "wormholeBookmarks": "Bookmarks",
       "bookmarks": "Bookmarks",
       "mapControls": "Kaartbediening",
@@ -1892,6 +2488,7 @@
       "mergeMaps": "Kaarten samenvoegen",
       "liveSharing": "Live kaartuitzending",
       "shareMap": "Kaart delen",
+      "auditLog": "Wijzigingslog",
       "shortcuts": "Sneltoetsen",
       "announcer": "Omroeper",
       "jumpRange": "Sprongbereik",
@@ -1919,11 +2516,19 @@
     "showRegionBorders": "Regiogrenzen tonen",
     "showRegionBordersTooltip": "Markeert systemen waarvan een gate naar een andere regio leidt, met de naam van die regio. Het buursysteem wordt niet aan de kaart toegevoegd.",
     "sigBookmark": "Wormgat-bookmark",
+    "k162Bookmark": "Uitgaande bookmark (alleen K162)",
+    "k162BookmarkPlaceholder": "Leeg: gebruikt het wormgat-bookmarkformaat",
+    "k162BookmarkHelp": "Wordt gebruikt in plaats van het wormgatformaat hierboven, maar alleen voor K162's, telkens als een bookmarknaam wordt gekopieerd (via het kopieerpictogram of na een sprong). Het gebruikt dezelfde tokens. Laat je het leeg, dan gebruiken K162's het wormgat-bookmarkformaat. Heeft de map een eigen wormgatformaat, dan geldt dat voor elk gat, ook K162's.",
     "siteBookmark": "Site-bookmark (relic / data / gas)",
     "siteBookmarkHelp": "Klik op een rij met een relic-, data- of gassignatuur op het kopieerpictogram voor een kant-en-klare bookmarknaam. Stel die samen met deze tokens:",
+    "copyBookmarkOnJump": "Bookmarknaam kopiëren na een sprong",
+    "copyBookmarkOnJumpHelp": "Als een sprong invult waar een gat heen leidt, komt de bookmarknaam (in het formaat hierboven) op je klembord. Zit je op dat moment in de game, dan wordt hij gekopieerd zodra je terug in nexum klikt.",
     "skipKspace": "K-space niet bijhouden",
     "skipKspaceHint": "Staat dit aan, dan wordt alleen het K-space-systeem vastgelegd waar je vanuit J-space het eerst in springt en het laatste voordat je weer naar J-space springt — alles waar je tussendoor via gates langskomt wordt overgeslagen. Geldt alleen voor HS/LS/NS; Pochven wordt altijd bijgehouden.",
     "snapToGrid": "Op raster uitlijnen",
+    "gridStyle": "Rasterstijl",
+    "gridStyleLines": "Lijnen",
+    "gridStyleDots": "Stippen",
     "spreadNodes": "⊞ Nodes spreiden",
     "spreadNodesTooltip": "Schuif systeemnodes zo dat ze niet meer overlappen",
     "staleHint": "Dim systemen die het gekozen interval niet zijn bijgewerkt, zodat oude ketenresten in één oogopslag opvallen.",
@@ -1953,7 +2558,98 @@
     "version": "Versie",
     "wandererImported": "Geïmporteerd uit Wanderer: {{systems}} systemen, {{connections}} verbindingen ({{skipped}} overgeslagen).",
     "working": "Bezig…",
-    "panelColumnsTooltip": "Splitst de panelen van het paneelgebied in kolommen naast elkaar, zodat notities of het killboard naast de signaturen kunnen staan in plaats van eronder."
+    "panelColumns": "Paneelkolommen",
+    "panelColumnsTooltip": "Splitst de panelen van het paneelgebied in kolommen naast elkaar, zodat notities of het killboard naast de signaturen kunnen staan in plaats van eronder.",
+    "homeColor": "Kleur thuissysteem",
+    "hereColor": "Kleur ‘Je bent hier’",
+    "herePulse": "Pulseren ‘Je bent hier’",
+    "herePulseOptions": {
+      "off": "Uit (vaste ring)",
+      "subtle": "Subtiel",
+      "normal": "Normaal",
+      "strong": "Sterk"
+    },
+    "resetColor": "Herstellen",
+    "connInfo": "Verbindingsinfo",
+    "connInfoFull": "Altijd tonen",
+    "connInfoFolded": "Ingeklapt",
+    "importSystemsTitle": "Systemen aan deze kaart toevoegen uit CSV- of tab-gescheiden regels",
+    "importSystems": "↑ Systemen importeren uit CSV",
+    "mapBgColor": "Achtergrondkleur kaart",
+    "gridColor": "Rasterkleur",
+    "showGrid": "Raster",
+    "bgImage": "Achtergrondafbeelding",
+    "bgImageChoose": "Kiezen…",
+    "bgImageChange": "Wijzigen…",
+    "bgImageRemove": "Verwijderen",
+    "bgImageHint": "Je eigen afbeelding achter de kaart. Die blijft alleen op dit apparaat en wordt nooit geüpload, dus stel hem opnieuw in in de desktop-app of een andere browser. Maak hem donkerder zodat systemen goed leesbaar blijven.",
+    "bgImageFit": "Afbeelding passen",
+    "bgImageDim": "Afbeelding donkerder: {{pct}}%",
+    "bgImageTooBig": "Die afbeelding is te groot (maximaal 20 MB).",
+    "bgImageFailed": "Die afbeelding kon niet worden gebruikt. Probeer PNG, JPEG of WebP.",
+    "bgFitOptions": {
+      "cover": "Vullen",
+      "contain": "Passend",
+      "tile": "Tegels"
+    },
+    "orgBg": "Corp-/alliance-achtergrond",
+    "orgBgDefaultNamed": "Standaard ({{name}})",
+    "orgBgDefaultNone": "Standaard (geen)",
+    "orgBgNone": "Geen",
+    "orgBgUnnamed": "Afbeelding {{n}}",
+    "orgBgOverridden": "Je eigen afbeelding hieronder wordt in plaats daarvan getoond. Verwijder die om deze te zien.",
+    "theme": "Kleurenthema",
+    "themes": {
+      "nexum": "Nexum (standaard)",
+      "amarr": "Amarr",
+      "caldari": "Caldari",
+      "gallente": "Gallente",
+      "minmatar": "Minmatar",
+      "carbon": "Carbon",
+      "photon": "Photon"
+    },
+    "themeEditor": {
+      "create": "Nieuw thema maken",
+      "edit": "Bewerken",
+      "delete": "Verwijderen",
+      "name": "Naam",
+      "untitled": "Mijn thema",
+      "custom": "Jouw thema's",
+      "hint": "De hele app toont je kleuren al tijdens het bewerken. Kaartkleuren, iconen en meldingen veranderen niet.",
+      "tooLight": "Kies een donkerdere achtergrond: de tekst in nexum is licht en zou slecht leesbaar zijn.",
+      "save": "Opslaan",
+      "cancel": "Annuleren",
+      "limit": "Tot {{max}} eigen thema's. Verwijder er een om een nieuw te maken.",
+      "seeds": {
+        "primary": "Vensters en randen",
+        "highlight": "Markering",
+        "bg": "Achtergrond",
+        "accent": "Accent"
+      }
+    },
+    "themeIntensity": "Thema-intensiteit: {{pct}}%",
+    "homeShape": "Omtrek van thuissysteem",
+    "homeShapes": {
+      "octagon": "Achthoek",
+      "rounded": "Afgerond",
+      "shield": "Schild",
+      "fortress": "Vesting",
+      "hexagon": "Zeshoek",
+      "spiked": "Stekelig"
+    },
+    "notifIntel": "Intel gemeld",
+    "notifIntelSound": "Intelgeluid",
+    "notifIntelPreview": "Voorbeeld",
+    "intelSounds": {
+      "twoTone": "Twee tonen",
+      "chime": "Gong",
+      "ping": "Ping",
+      "bell": "Bel",
+      "blip": "Blip",
+      "alarm": "Alarm",
+      "low": "Lage tonen"
+    },
+    "notifSounds": "Geluiden"
   },
   "mass": {
     "billionKg": "{{value}} mld kg",
@@ -2017,7 +2713,8 @@
     "killboard": "zKillboard",
     "activity": "Activiteit",
     "undock": "Losmaken naar een zwevend venster",
-    "redock": "Weer vastzetten"
+    "redock": "Weer vastzetten",
+    "pvp": "PvP-activiteit"
   },
   "panes": {
     "noEveSystem": "Geen EVE-systeem gekoppeld",
@@ -2049,12 +2746,35 @@
     "riskCritical": "Kritieke massa",
     "riskFrig": "Frigate hole",
     "jspaceNoWaypoint": "Wormgatsystemen kunnen niet als autopilot-bestemming worden ingesteld.",
-    "viaMap": "op {{map}}"
+    "viaMap": "op {{map}}",
+    "fromPinned": "Sprongen vanaf {{system}} (gekozen op de kaart)",
+    "clearPinned": "Mijn locatie gebruiken",
+    "originSkipped": "Vanaf {{name}} kan niet worden gerouteerd, dus de sprongen zijn vanaf je eigen locatie.",
+    "copyRoute": "Route als tekst kopiëren",
+    "copied": "Route gekopieerd",
+    "copyFailed": "Kon de route niet kopiëren",
+    "copyWormhole": "wormgat",
+    "copyAnsiblex": "Ansiblex",
+    "copyEol": "EOL",
+    "copyCrit": "kritiek",
+    "copyFrig": "fregat"
   },
   "routeToast": {
     "destinationSet": "Bestemming ingesteld op {{system}}",
     "waypointAdded": "{{system}} is toegevoegd aan de waypoints.",
-    "failed": "Waypoint instellen mislukt — is je character online?"
+    "failed": "Waypoint instellen mislukt — is je character online?",
+    "destinationSetFor_one": "Bestemming {{system}} ingesteld voor {{count}} personage",
+    "destinationSetFor_other": "Bestemming {{system}} ingesteld voor {{count}} personages",
+    "waypointAddedFor_one": "{{system}} toegevoegd aan de waypoints van {{count}} personage",
+    "waypointAddedFor_other": "{{system}} toegevoegd aan de waypoints van {{count}} personages",
+    "notSentTo": "Niet verzonden naar: {{list}}",
+    "noneSent": "Voor geen enkel personage ingesteld: {{list}}",
+    "reason": {
+      "offline": "niet ingelogd",
+      "no_scope": "routepunten niet toegestaan",
+      "token_expired": "log opnieuw in",
+      "esi_error": "EVE reageerde niet"
+    }
   },
   "scout": {
     "noConnections": "Geen verbindingen met {{system}}.",
@@ -2062,6 +2782,7 @@
     "sortLabel": "Sorteren",
     "sortAge": "Levensduur wormgat",
     "sortShortest": "Kortste route",
+    "sortSafer": "Gevaar mijden",
     "sortSecure": "Veiligste route",
     "inSig": "inSig",
     "outSig": "outSig",
@@ -2082,6 +2803,7 @@
   "session": {
     "idleLogout": "Uitgelogd wegens inactiviteit.",
     "ended": "Je sessie is beëindigd — log opnieuw in.",
+    "reconnecting": "nexum is nu niet bereikbaar — we blijven het proberen. Je bent nog ingelogd.",
     "lockedTitle": "Gepauzeerd",
     "lockedHint": "Je was inactief, dus het karteren is gepauzeerd. Je login is nog actief.",
     "resumeAs": "Doorgaan als {{name}}",
@@ -2118,7 +2840,12 @@
     "panelsHint": "Kies welke secties in de zijbalk verschijnen. Verborgen secties houden hun plek, dus als je er een weer aanzet komt hij terug waar je hem had.",
     "panelsAllHidden": "Alle secties zijn verborgen — de zijbalk blijft leeg.",
     "emptyTitle": "Er worden geen secties getoond. Kies hier welke je wilt.",
-    "routePlanner": "Routeplanner"
+    "routePlanner": "Routeplanner",
+    "intel": "Intel",
+    "popOut": "Openen in eigen venster",
+    "poppedOut": "Geopend in een eigen venster.",
+    "bringBack": "Terughalen",
+    "useful": "Nuttige systemen"
   },
   "sigType": {
     "combat": "Gevecht",
@@ -2149,6 +2876,9 @@
     "removeDelayInstant": "Direct",
     "filterLabel": "Filteren op type",
     "filterClear": "Wissen",
+    "drifterHole": "Drifter",
+    "drifterHoles": "Drifter",
+    "drifterChipHint": "Drifter-gaten (\"Unidentified Wormhole\" in de scanner)",
     "noMatchFilter": "Geen signaturen voldoen aan het filter",
     "setTypeAria": "Type instellen voor geselecteerde signaturen",
     "setType": "Type instellen ({{count}})…",
@@ -2160,18 +2890,28 @@
     "copyBookmark": "Bookmarknaam kopiëren",
     "bookmarkCopied": "Gekopieerd: {{name}}",
     "bookmarkCopyFailed": "Kopiëren naar klembord mislukt",
+    "chainReserve": "Geef dit gat het volgende ketennummer en kopieer de bookmark",
+    "chainNumbered": "Ketennummer {{label}}: klik om de bookmark te kopiëren",
+    "chainReservedClear": "Ketennummer {{label}}, gereserveerd: klik om de bookmark te kopiëren, rechtsklik om het nummer terug te geven",
+    "chainNumberAll": "Alles nummeren",
+    "chainNumberAllHint": "Reserveer ketennummers voor elk gat zonder nummer: statics eerst, daarna op signature-ID",
+    "chainNumberedAll": "Gereserveerde ketennummers: {{count}}",
+    "chainCleared": "Nummer {{label}} teruggegeven",
+    "chainReserveFailed": "Kon geen ketennummer reserveren",
+    "chainClearFailed": "Kon het ketennummer niet wissen",
     "colType": "Groep",
     "colWh": "Type",
     "colLeadsTo": "Leidt naar",
     "colWhState": "Status",
-    "colWhStateHint": "De massa en resterende levensduur van een wormgat. Je leest ze allebei af aan het gat zelf, dus je kunt ze instellen voordat je erdoor springt.",
-    "whStateMass": "Massa: klik om te wisselen tussen vol / onder 50% / onder 10%",
-    "whStateLife": "Levensduur: klik om te wisselen tussen onbekend / onder 1 dag / onder 4 uur / onder 1 uur / verlopen",
+    "colWhStateHint": "De grootte, massa en resterende levensduur van een wormgat. Alle drie zijn bij het gat af te lezen, dus je kunt ze instellen voordat je springt.",
+    "whStateMass": "Massa",
+    "whStateLife": "Levensduur",
     "colName": "Naam",
     "colNotes": "Notities",
     "colAge": "Leeftijd",
     "colUpdated": "Bijgewerkt",
     "columns": "Kolommen",
+    "groupIcons": "Groep als pictogrammen",
     "namePlaceholder": "Naam van de site",
     "colSafe": "Veilig",
     "safeYes": "Veilig — geen gevecht",
@@ -2180,7 +2920,10 @@
     "countFiltered": "{{shown}} van {{total}}",
     "countTotal": "Totaal sigs: {{count}}",
     "countHint": "Signaturen in dit systeem",
-    "countFilteredHint": "Getoonde signaturen van het totaal in het systeem"
+    "countFilteredHint": "Getoonde signaturen van het totaal in het systeem",
+    "whStateSize": "Grootte",
+    "whSizeFromType": "volgens type",
+    "whSizeUnknown": "Niet genoteerd"
   },
   "stats": {
     "title": "Gebruikersstatistieken",
@@ -2278,11 +3021,16 @@
     "alliance": "Alliance",
     "corp": "Corp",
     "faction": "Factie",
+    "sovAdm": "ADM",
+    "sovAdmTip": "Activity Defense Multiplier (1–6): hoe hoger, hoe langer een aanvaller nodig heeft om de sov-hub in te nemen.",
+    "sovVulnerability": "Kwetsbaar",
+    "sovVulnerableNow": "Nu, tot {{end}} EVE",
+    "sovVulnerableNext": "{{start}}–{{end}} EVE (over {{in}})",
     "personal": "Persoonlijk",
     "refreshStandings": "Standings nu vernieuwen vanuit ESI (negeert de TTL van 6 uur)",
     "standingsRefreshed": "Standings vernieuwd — {{personal}} persoonlijke · {{corp}} corp- · {{alliance}} alliance-contacts",
-    "noContactsRefreshed": "Er konden geen contacts worden vernieuwd. Het token mist mogelijk de read_contacts-scope — log uit en weer in.",
-    "standingsNotLoaded": "Standings zijn nog niet geladen. Blijft dit staan, log dan uit en weer in om de read_contacts-scopes te geven.",
+    "noContactsRefreshed": "Er konden geen contacts worden vernieuwd.",
+    "standingsNotLoaded": "Standings zijn nog niet geladen.",
     "standingNotInBucket": "{{label}}: je zit er niet in",
     "standingNotSet": "{{label}}: geen standing ingesteld",
     "standingValue": "{{label}}: {{value}}",
@@ -2319,6 +3067,9 @@
     "discord": "Discord",
     "esiOffline": "ESI: offline",
     "esiOnline": "ESI: online",
+    "latency": "{{ms}} ms",
+    "nexumOffline": "Nexum: Onbereikbaar",
+    "nexumOnline": "Nexum: Online",
     "getMoreMaps": "+ Meer kaarten krijgen",
     "help": "Help en uitleg",
     "lastKnownSystem": "Laatst bekende systeem",
@@ -2348,7 +3099,16 @@
       "insurgency": "Insurgency",
       "hostileSov": "Vijandige sov",
       "threat": "Dreiging",
-      "closest": "Dichtstbijzijnde {{label}}-systeem"
+      "closest": "Dichtstbijzijnde {{label}}-systeem",
+      "intel": "Dreiging gemeld",
+      "intelHere": "Gemeld in jouw systeem: {{system}}",
+      "intelNear_one": "{{system}}: {{count}} sprong van je",
+      "intelNear_other": "{{system}}: {{count}} sprongen van je",
+      "intelSpeakReported": "{{system}}, gemeld",
+      "intelSpeakHere": "{{system}}, in jouw systeem",
+      "intelSpeak_one": "{{system}}, {{count}} sprong",
+      "intelSpeak_other": "{{system}}, {{count}} sprongen",
+      "watchedSpeak": "Gevolgde piloot, {{pilots}}"
     },
     "resetLayout": "Werkbalkindeling herstellen",
     "role": "Rol: {{role}}",
@@ -2437,7 +3197,13 @@
   },
   "waypoint": {
     "setDestination": "Bestemming instellen",
-    "addWaypoint": "Routepunt toevoegen"
+    "addWaypoint": "Routepunt toevoegen",
+    "sendTo": "Naar personages sturen…",
+    "sendToTitle": "{{system}} sturen naar…",
+    "sendToHint": "Elk personage plant zijn eigen route vanaf waar het is. Alleen ingelogde personages kunnen het ontvangen.",
+    "you": "jij",
+    "offline": "offline",
+    "noneOnline": "Geen van je personages is ingelogd."
   },
   "whChart": {
     "open": "⊟ Wormgatoverzicht",
@@ -2478,7 +3244,24 @@
   },
   "exits": {
     "notifTitle": "K-space-uitgang",
-    "appeared": "{{name}} ({{security}}) staat in de keten"
+    "appeared": "{{name}} ({{security}}) staat in de keten",
+    "appearedMany_one": "{{count}} nieuwe k-space-uitgang in de keten",
+    "appearedMany_other": "{{count}} nieuwe k-space-uitgangen in de keten"
+  },
+  "alerts": {
+    "killTitle": "Kill in {{system}}",
+    "killBody": "{{victim}} verloor een {{ship}} ({{value}} ISK)",
+    "someone": "Iemand",
+    "aShip": "schip",
+    "special": {
+      "capital": "Capital",
+      "billion": "1 mld+ ISK",
+      "dictor": "Dictor/HIC",
+      "smartbomb": "Smartbomb"
+    },
+    "eolTitle": "Wormhole end of life",
+    "eolBody4h": "{{a}} ↔ {{b}} is end of life (minder dan 4 uur)",
+    "eolBody1h": "{{a}} ↔ {{b}} heeft minder dan 1 uur over"
   },
   "tripwire": {
     "title": "Importeren uit Tripwire (experimenteel)",
@@ -2519,7 +3302,28 @@
     "nameToSave": "Naam om op te slaan…",
     "save": "Opslaan",
     "loadPlan": "Deze route laden",
-    "deletePlan": "Deze route verwijderen"
+    "deletePlan": "Deze route verwijderen",
+    "setRoute": "Route instellen",
+    "setDestinationHint": "Stuurt {{to}} als bestemming naar je autopilot in het spel en wist je waypoints. Het spel plant zelf de weg via stargates vanaf waar je bent: wormgaten en shortcuts van deze route gebruikt het niet.",
+    "setRouteHint": "Stuurt {{from}} als bestemming en daarna {{to}} als waypoint, zodat de autopilot je eerst naar het begin brengt (overgeslagen als je er al bent). Het spel plant elk deel via stargates.",
+    "setRouteJspace": "{{from}} ligt niet in k-space, dus het spel kan het niet als waypoint nemen. Gebruik Bestemming instellen.",
+    "highlight": "Op kaart tonen",
+    "highlightOff": "Niet meer tonen",
+    "highlightHint": "Licht de systemen en verbindingen van deze route op de geopende kaart op en dimt de rest.",
+    "highlightNone": "Geen van de systemen van deze route staat op de geopende kaart.",
+    "routing": "Routering",
+    "routingOptions": {
+      "global": "Globale instellingen",
+      "shortest": "Kortste",
+      "secure": "Veilig",
+      "safer": "Gevaar mijden"
+    },
+    "theraTurnur": "Thera & Turnur",
+    "wormholes": "Gekaarte wormholes",
+    "strictness": "Strengheid",
+    "strictnessHint_one": "Hoger is strenger: één kill in het afgelopen uur is {{count}} sprong omweg waard.",
+    "strictnessHint_other": "Hoger is strenger: één kill in het afgelopen uur is {{count}} sprongen omweg waard.",
+    "routingLocalHint": "Alleen deze planner routeert zo. De rest van de kaart houdt je route-instellingen; Ansiblex en je vermijdlijst blijven gelden. Gekaarte wormholes zijn de keten van deze kaart. Gevaar mijden gaat om systemen met spelerkills in het afgelopen uur heen."
   },
   "flagPresets": {
     "title": "Markeringsvoorinstellingen",
@@ -2535,5 +3339,335 @@
   "orgLogos": {
     "alliance": "Alliantielogo",
     "corp": "Corporatielogo"
+  },
+  "update": {
+    "available": "Er is een nieuwe versie van Nexum beschikbaar.",
+    "reload": "Herladen"
+  },
+  "scopes": {
+    "titleLogin": "Kies waar Nexum bij mag",
+    "titleAdd": "Kies waar Nexum bij mag voor je nieuwe character",
+    "titleChange": "Waar Nexum bij mag voor {{name}}",
+    "introChoice": "Nexum leest je character via de officiële EVE-login. Locatie is verplicht; de rest kies je zelf. Wat je uitzet, blijft zichtbaar in Nexum en vertelt je wat het nodig heeft als je het gebruikt.",
+    "introAll": "Deze server vraagt om alles, dus er valt hier niets te kiezen. Dit is wat Nexum leest en waar elk onderdeel voor dient. Opnieuw inloggen vernieuwt de toegang van dit character.",
+    "loading": "Laden…",
+    "required": "Verplicht",
+    "usedFor": "Gebruikt voor:",
+    "changeLater": "Je kunt dit altijd aanpassen met de sleutelknop naast elk character in het charactermenu.",
+    "continue": "Verder naar EVE-login",
+    "loginAgain": "Opnieuw inloggen",
+    "menuItem": "Aanpassen waar Nexum bij mag",
+    "updated": "Toegang bijgewerkt voor {{name}}.",
+    "needsSelf": "Hiervoor is \"{{group}}\" nodig, en dat heeft dit character niet toegestaan.",
+    "needsChar": "Hiervoor is \"{{group}}\" nodig, en dat heeft {{name}} niet toegestaan.",
+    "enable": "Inschakelen",
+    "groups": {
+      "location": {
+        "title": "Locatie",
+        "desc": "In welk systeem je character is en of je in EVE bent ingelogd. Nexum kijkt alleen zolang je bent ingelogd.",
+        "affects": "het tekenen van je chain terwijl je springt, jou en je corpgenoten op de kaart tonen, en de locaties van je alts."
+      },
+      "ship": {
+        "title": "Schip",
+        "desc": "Welk schip je vliegt.",
+        "affects": "je schip naast je naam op de kaart, je huidige schip in de massacalculator, de massa van elke sprong in het sprongenlogboek, en het verschil tussen een pod-dood en een echte sprong."
+      },
+      "waypoints": {
+        "title": "Routepunten",
+        "desc": "Laat Nexum een route in je EVE-autopiloot zetten. Nexum kan alleen routepunten zetten, niet je schip besturen.",
+        "affects": "Bestemming instellen en Routepunt toevoegen, voor dit character of al je ingelogde characters tegelijk."
+      },
+      "standings": {
+        "title": "Persoonlijke standings",
+        "desc": "Je persoonlijke contacts en de standings die je hebt ingesteld. Alleen jij ziet ze.",
+        "affects": "piloten, corps, systemen en structuren vriendelijk of vijandig kleuren op de kaart, het killboard en de soevereiniteitsweergave."
+      },
+      "orgStandings": {
+        "title": "Corp- en alliance-standings",
+        "desc": "De standings die je corp en alliance hebben ingesteld: dezelfde lijsten die elk lid in het spel ziet. De login van één lid houdt ze voor de hele corp bij.",
+        "affects": "in één oogopslag zien of je in vriendelijk of vijandig gebied bent, en toegang op basis van standing waar je admins dat gebruiken."
+      },
+      "citadels": {
+        "title": "Upwell-structuren",
+        "desc": "Vraagt EVE in welk systeem een spelersstructuur staat en welke corp de eigenaar is. EVE antwoordt alleen voor structuren waar je character kan docken.",
+        "affects": "de eigenaar van citadels die je toevoegt (en dus hun standing-kleur), en waar je clones zijn als ze in een citadel staan."
+      },
+      "fleet": {
+        "title": "Fleet",
+        "desc": "Waar je fleetleden zijn. Werkt alleen als je fleet boss of wing- of squad-commander bent.",
+        "affects": "fleetleden op de kaart."
+      },
+      "clones": {
+        "title": "Clones",
+        "desc": "Waar je jump clones en medical clone zijn, en wanneer je voor het laatst een clone jump deed.",
+        "affects": "het Clones-paneel."
+      },
+      "director": {
+        "title": "Directortools",
+        "desc": "Doet alleen iets als je character in het spel Station Manager of Director is. Je login zet dan de citadels van je corp op de kaart voor iedereen in de corp.",
+        "affects": "de citadels van je corp in de sprongplanner en de structuurlijsten."
+      }
+    }
+  },
+  "intelFeed": {
+    "all": "Alle",
+    "settings": "Intelinstellingen",
+    "noChannels": "Nog geen intelkanalen. Voeg ze toe in de instellingen van de desktop-app.",
+    "empty": "Nog niets gemeld.",
+    "show": "{{channel}} tonen",
+    "hide": "{{channel}} verbergen",
+    "selectSystem": "{{system}} op de kaart tonen"
+  },
+  "announcerOptIn": {
+    "title": "Spraakomroeper aanzetten?",
+    "body": "Nexum kan meldingen uitspreken terwijl je vliegt: gevaarlijke ruimte en incursions binnen bereik, recente kills in de buurt, karakters die verbinden en nieuwe ketens die anderen hebben toegevoegd. De stem draait op je eigen apparaat. Alleen Engels, experimenteel.",
+    "download": "Aanzetten downloadt de stem één keer, ongeveer {{mb}} MB; daarna staat hij in de cache.",
+    "sub": "Je kunt dit altijd wijzigen, een stem kiezen en bepalen welke gebeurtenissen worden uitgesproken in het onderdeel {{section}} van de zijbalk.",
+    "noThanks": "Nee, bedankt",
+    "enable": "Aanzetten"
+  },
+  "offMap": {
+    "title": "{{system}} staat niet op deze kaart",
+    "kspaceMap": "De beheerders van deze kaart hebben ingesteld dat high-, low- en nullsec-systemen niet worden vastgelegd terwijl je vliegt.",
+    "kspaceYou": "Je instelling \"K-space niet bijhouden\" staat aan, dus high-, low- en nullsec-systemen worden niet vastgelegd.",
+    "trackingOff": "Sprongen volgen staat uit, dus systemen waar je heen vliegt worden niet toegevoegd.",
+    "readOnly": "Je kunt deze kaart bekijken maar er niets aan toevoegen.",
+    "locked": "Deze kaart is vergrendeld, dus er wordt niets aan toegevoegd.",
+    "add": "Aan kaart toevoegen",
+    "hide": "Verbergen"
+  },
+  "scanPaste": {
+    "otherCharacter": "Scan niet geplakt: alleen scans uit het EVE-venster van {{name}} worden gebruikt (instellingen van de Nexum-app)."
+  },
+  "rollPlan": {
+    "title": "Sprongplan",
+    "addShip": "Schip toevoegen",
+    "myRoller": "Mijn roller: {{name}} ({{cold}}/{{hot}})",
+    "removeShip": "{{name}} verwijderen",
+    "ship": "Schip",
+    "toggleHeat": "Wisselen tussen koud en heet",
+    "out": "heen",
+    "back": "terug",
+    "flown": "gevlogen",
+    "removePass": "Deze sprong verwijderen",
+    "outcome": {
+      "safe": "Gebruikte massa na deze sprong. Het gat kan hierbij niet dichtgaan.",
+      "risky": "Gebruikte massa na deze sprong. Het gat kan hierbij dichtgaan.",
+      "collapse": "Gebruikte massa na deze sprong. Het gat gaat hierbij dicht."
+    },
+    "strands": "Sprong {{n}} kan het gat sluiten terwijl {{ship}} aan de overkant is.",
+    "addPass": "Sprong toevoegen",
+    "flyNext": "Volgende vliegen",
+    "flyNextTitle": "{{ship}} springt: {{mass}} erbij in de gebruikte massa",
+    "undoFlown": "Gevlogen ongedaan maken",
+    "clear": "Plan wissen",
+    "tooHeavy": "Te zwaar voor dit gat (max. sprongmassa {{max}})"
+  },
+  "errorScreen": {
+    "title": "Er ging iets mis",
+    "hint": "Nexum liep tegen een fout aan en is gestopt. Herlaad om verder te gaan. Kopieer de details en stuur ze ons om het te melden.",
+    "reload": "Herladen",
+    "copy": "Foutdetails kopiëren"
+  },
+  "exportSystems": {
+    "title": "Systemen exporteren",
+    "format": "Formaat",
+    "formats": {
+      "csv": "CSV",
+      "tsv": "Tab-gescheiden",
+      "json": "JSON"
+    },
+    "skipLocked": "Vergrendelde systemen weglaten ({{count}})",
+    "summary": "Systemen: {{systems}}. Rijen: {{rows}}, één per signature.",
+    "loading": "Systemen laden…",
+    "loadFailed": "Kon de systemen niet laden.",
+    "copy": "Kopiëren",
+    "save": "Bestand opslaan",
+    "copied": "Gekopieerd naar het klembord.",
+    "copyFailed": "Kon niet naar het klembord kopiëren."
+  },
+  "groupMeaning": {
+    "map": "De kaart",
+    "chain": "Een opgeslagen keten",
+    "title": "Groep betekent",
+    "label": "Een label"
+  },
+  "importSystems": {
+    "title": "Systemen importeren",
+    "intro": "Plak rijen of open een CSV- of tab-gescheiden bestand met een kopregel. Kolommen: group, system, signature, sig-type, name, to-system, from-type, to-type, size, mass-remaining, life-remaining. Alleen system is nodig. Systemen die deze kaart al heeft blijven zoals ze zijn; alleen wat ontbreekt wordt toegevoegd.",
+    "paste": "Rijen",
+    "openFile": "Bestand openen…",
+    "meaningHint": {
+      "map": "De groep is alleen een notitie: er gebeurt niets mee.",
+      "chain": "Elke groep waarvan de gaten één pad vormen wordt opgeslagen als keten met de naam van de groep.",
+      "label": "Elke groep komt als eigen tekstlabel op zijn systemen (tot drie per systeem)."
+    },
+    "noHeader": "Geen kopregel met een kolom \"system\".",
+    "lookupFailed": "Kon de systeemnamen niet opzoeken. Probeer het opnieuw.",
+    "checking": "Systeemnamen controleren…",
+    "summary": "Klaar: {{good}} rijen. Weggelaten met problemen: {{bad}}.",
+    "col": {
+      "system": "Systeem",
+      "signature": "Signature",
+      "toSystem": "Naar systeem",
+      "check": "Controle"
+    },
+    "rowOk": "OK",
+    "error": {
+      "noSystem": "Geen systeem.",
+      "unknownSystem": "Geen EVE-systeem.",
+      "badSignature": "De signature moet eruitzien als ABC-123.",
+      "badSigType": "Onbekend signature-type.",
+      "whOnly": "Gatgegevens bij een signature die geen wormhole is.",
+      "unknownToSystem": "Het doelsysteem is geen EVE-systeem.",
+      "sameSystem": "Een gat kan niet naar zijn eigen systeem leiden.",
+      "badType": "Geen wormhole-type.",
+      "bothK162": "Beide uiteinden kunnen geen K162 zijn.",
+      "badSize": "Grootte moet S, M, L of XL zijn.",
+      "sizeMismatch": "Die grootte past niet bij het gattype.",
+      "badMass": "Massa moet 100, 50 of 10 zijn.",
+      "badLife": "Levensduur moet 48, 24, 4, 1 of 0 zijn."
+    },
+    "notPaths": "Niet als keten opgeslagen, omdat hun gaten geen pad vormen: {{groups}}",
+    "import": "Importeren ({{count}})",
+    "importing": "Importeren…",
+    "done": "Geïmporteerd. Nieuwe systemen: {{systems}}, verbindingen: {{connections}}, signatures: {{signatures}}, labels: {{labels}}, ketens: {{chains}}.",
+    "failed": "Kon de systemen niet importeren.",
+    "fileTooBig": "Dat bestand is te groot (maximaal 2 MB).",
+    "fileFailed": "Kon dat bestand niet lezen."
+  },
+  "chainNumber": {
+    "toggle": "Keten nummeren vanaf home (L+1)",
+    "hint": "Elk systeem krijgt een nummer bij de eerste wormhole-sprong erin: 1, 2, 3 vanaf home, 51, 52 vanaf 5, enzovoort. Bookmarks van gaten beginnen met het nummer van waar ze heen gaan, zodat ze in EVE op ketenvolgorde staan. Een nummer hoort bij zijn systeem zolang het op de kaart staat; is het systeem weg, dan is het nummer vrij voor het volgende gat.",
+    "set": "Ketennummer instellen…",
+    "setTitle": "Ketennummer",
+    "setMessage": "Ketennummer voor {{name}}. De nummers eronder veranderen mee (7 naar 3 maakt van 71 een 31). Laat leeg om het en de nummers eronder te wissen.",
+    "invalid": "Een ketennummer bestaat alleen uit cijfers, zoals 51, met een punt voor elk deel boven 9, zoals 5.10.",
+    "inUse": "{{label}} is al in gebruik op deze kaart, of een nummer eronder.",
+    "beneathOwn": "{{label}} zou {{from}} onder zichzelf plaatsen: elk cijfer is één hole verder van home, dus {{label}} is een hole vanuit {{from}}.",
+    "saveFailed": "Het ketennummer kon niet worden opgeslagen."
+  },
+  "usage": {
+    "title": "Nexum-gebruik",
+    "subtitle": "Maandelijks actieve gebruikers op eve-nexum.com en op zelf-gehoste Nexum-installaties.",
+    "updated": "Bijgewerkt {{time}}",
+    "loading": "Laden...",
+    "failed": "De gebruikscijfers konden niet worden geladen.",
+    "notFound": "Deze link is uitgezet of bestaat niet.",
+    "kpi": {
+      "total": "Actieve gebruikers, laatste 30 dagen",
+      "live": "eve-nexum.com",
+      "liveGaNote": "Google Analytics",
+      "liveSignedInNote": "Ingelogde piloten",
+      "selfHosted": "Zelf gehost",
+      "installs": "Installaties: {{count}}",
+      "desktop": "Desktop-app",
+      "desktopNote": "Piloten, laatste 30 dagen"
+    },
+    "chart": {
+      "title": "Maandelijks actieve gebruikers"
+    },
+    "table": {
+      "month": "Maand",
+      "live": "eve-nexum.com (Analytics)",
+      "signedIn": "eve-nexum.com (ingelogd)",
+      "selfHosted": "Zelf gehost",
+      "installs": "Installaties",
+      "total": "Totaal"
+    },
+    "breakdown": {
+      "title": "Installaties",
+      "modes": "Servermodus",
+      "versions": "Versies",
+      "languages": "Talen (actieve piloten)",
+      "features": "Gebruikte functies"
+    },
+    "modes": {
+      "solo": "Solo",
+      "corp": "Corp",
+      "alliance": "Alliantie"
+    },
+    "features": {
+      "chainNumbering": "Kaarten met ketennummers (L+1)",
+      "autoRemove": "Kaarten met automatisch verwijderen",
+      "crossMapSync": "Kaarten met synchronisatie tussen kaarten",
+      "discord": "Organisaties met Discord-meldingen"
+    },
+    "notes": {
+      "title": "Hoe dit wordt geteld",
+      "live": "eve-nexum.com: actieve gebruikers volgens Google Analytics. Ingelogde piloten zijn characters die de site de laatste 30 dagen gebruikten.",
+      "selfHosted": "Zelf gehost: elke installatie stuurt dagelijks anoniem het aantal piloten dat de laatste 30 dagen actief was; een maand gebruikt de laatste telling van elke installatie in die maand. Installaties worden opgeteld, dus een piloot op twee installaties telt dubbel.",
+      "noGa": "Google Analytics is niet gekoppeld, dus eve-nexum.com toont ingelogde piloten.",
+      "old": "Installaties op een versie die te oud is om cijfers te sturen, dus niet meegeteld: {{count}}."
+    },
+    "share": {
+      "title": "Deelbare link",
+      "hint": "Iedereen met de link kan deze pagina zien zonder in te loggen. Een nieuwe link zet de oude uit.",
+      "create": "Link maken",
+      "replace": "Nieuwe link maken",
+      "remove": "Link uitzetten",
+      "copy": "Kopiëren",
+      "copied": "Link gekopieerd",
+      "active": "Er staat een link aan (gemaakt {{time}}). Hij wordt alleen bij het maken getoond; maak een nieuwe als je hem weer nodig hebt.",
+      "none": "Nog geen link."
+    }
+  },
+  "useful": {
+    "hint": "Typ om alleen passende groepen, systemen of structuren te tonen. Afstanden gelden vanaf je routestart.",
+    "chooseGroups": "Groepen kiezen",
+    "chooseGroupsHint": "Kies welke groepen dit paneel toont. Sleep een groep aan de greep om de volgorde te wijzigen.",
+    "allHidden": "Alle groepen zijn verborgen. Gebruik het tandwiel om er enkele te tonen.",
+    "addToClosest": "Toevoegen aan Dichtstbijzijnde systemen",
+    "removeFromClosest": "Verwijderen uit Dichtstbijzijnde systemen",
+    "moreHere_one": "+{{count}} meer hier",
+    "moreHere_other": "+{{count}} meer hier",
+    "noStructureKind": "Geen van de structuren van je corp is van dit type.",
+    "structureKinds": {
+      "all": "Alles om te docken",
+      "citadel": "Citadels",
+      "engineering": "Engineering complexes",
+      "refinery": "Raffinaderijen"
+    },
+    "filter": "Filteren...",
+    "noMatch": "Niets gevonden.",
+    "regionVia": "Dichtstbijzijnde systeem: {{system}}"
+  },
+  "pilots": {
+    "feed": "Intelkanalen",
+    "pasteLocal": "Local plakken",
+    "mapFilter": "Waarnemingen tonen van",
+    "allMaps": "Alle kaarten",
+    "pastePlaceholder": "Plak hier de ledenlijst van local",
+    "recordsIn": "Iedereen erin wordt vastgelegd als gezien in {{system}}.",
+    "pickSystem": "Selecteer eerst een systeem op de kaart: daar worden de piloten vastgelegd.",
+    "cantRecord": "Je kunt deze kaart bekijken maar er niets aan toevoegen, dus een plaksel kan hier niet worden vastgelegd.",
+    "check": "Controleren",
+    "notLocal": "Dat is geen ledenlijst van local. Kopieer de namen uit de ledenlijst van de local-chat.",
+    "inLocal": "Local in {{system}}: {{count}}",
+    "seenElsewhere_one": "Gezien in {{count}} ander systeem",
+    "seenElsewhere_other": "Gezien in {{count}} andere systemen",
+    "lastSeen": "Laatst gezien in {{system}}, {{ago}}",
+    "notSeen": "Niet gezien in de afgelopen 30 dagen",
+    "sightings_one": "{{count}} waarneming",
+    "sightings_other": "{{count}} waarnemingen",
+    "unknown_one": "{{count}} naam niet gevonden (een typfout of een verwijderd personage).",
+    "unknown_other": "{{count}} namen niet gevonden (typfouten of verwijderde personages).",
+    "watched": "Gevolgde piloten ({{count}})",
+    "watchedEmpty": "Geef een piloot in een local-plaksel een ster, of voeg er een toe op naam, om te zien waar die is geweest.",
+    "showHeat": "Op de kaart tonen waar {{name}} is gezien",
+    "hideHeat": "{{name}} van de kaart verbergen",
+    "fromLocal": "local",
+    "fromIntel": "intel",
+    "addPlaceholder": "Piloot toevoegen op naam",
+    "add": "Toevoegen",
+    "noSuchPilot": "Er is geen piloot die {{name}} heet.",
+    "watch": "Deze piloot volgen",
+    "unwatch": "Niet meer volgen",
+    "heatShowing": "Toont {{name}}",
+    "heatPick": "Kies een piloot in het Intel-paneel",
+    "markOnMap": "Op kaart markeren",
+    "markOnMapHint": "Elk systeem markeren waarin een gevolgde piloot is gezien",
+    "seenHere": "Gevolgde piloten hier gezien: {{list}}",
+    "suggestions": "Piloten gezien op je kaarten"
   }
 }
