@@ -10,10 +10,13 @@ import { presenceSnapshot } from './presence.js';
  *   - 'disconnect' — delete the connection, keep every system;
  *   - 'prune'      — delete the connection, then every system left without a
  *                    route back to home.
- * Only the max-life expiry paths honour this (connLifetimeSweep's collapse and
+ * The max-life expiry paths honour this (connLifetimeSweep's collapse and
  * whSweep's aged-sig quarantine): a hole cannot outlive its type's maximum and
  * both clocks start after the hole actually spawned, so those are certain. The
- * orphan quarantine is a heuristic and always just breaks.
+ * orphan quarantine is a heuristic and always just breaks, as does the sever
+ * of a link with no lifetime of its own. whSweep's stale-broken pass, which
+ * deletes whatever has stayed broken past BROKEN_CONN_REMOVE_HOURS (and, for a
+ * link with no lifetime, past the 48h ceiling), prunes too on a 'prune' map.
  */
 export type CollapseAction = 'break' | 'disconnect' | 'prune';
 

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import crypto from 'node:crypto';
 import { ensureIntegrationDb, truncateAll, seedUser } from '../test/integrationDb.js';
 import { db } from '../db.js';
-import { sweepAll } from './whSweep.js';
+import { sweepAll, removeStaleBrokenConnections } from './whSweep.js';
 import { sweepConnLifetimes } from './connLifetimeSweep.js';
 import { reportPresence, removePresence } from './presence.js';
 import type { CollapseAction } from './deadConnections.js';
@@ -169,6 +169,48 @@ describe.skipIf(!dbReady)('collapse action (integration)', () => {
       expect(await systemExists(s.locked)).toBe(true);
       expect(await systemExists(s.occupied)).toBe(true);
       expect(await systemExists(s.a)).toBe(true);
+    });
+  });
+
+  // A link with no wormhole code is only greyed out by the lifetime sweep; the
+  // stale-broken pass is what finally deletes it, 48h after it was made.
+  describe('via the stale-broken pass', () => {
+    const seedUntypedDead = async (mapId: string, ageHours: number) => {
+      const home = await seedSystem(mapId, 'HOME', { home: true });
+      const a = await seedSystem(mapId, 'A');
+      const b = await seedSystem(mapId, 'B');
+      const locked = await seedSystem(mapId, 'LOCKED', { locked: true });
+      await seedConn(mapId, home, a, { whType: null });
+      const dead = await seedConn(mapId, a, b, { whType: null, ageHours, broken: true });
+      const bl = await seedConn(mapId, b, locked, { whType: null });
+      await db.query(`UPDATE map_connections SET broken_at = NOW() - interval '5 hours' WHERE id = $1`, [dead]);
+      return { home, a, b, locked, dead, bl };
+    };
+
+    it("'prune' deletes the link and the systems it leaves cut off, keeping locked ones", async () => {
+      const s = await seedUntypedDead(await seedMap(ownerId, 'prune'), 60);
+      await removeStaleBrokenConnections();
+      expect(await connRow(s.dead)).toBeNull();
+      expect(await systemExists(s.b)).toBe(false);
+      expect(await systemExists(s.locked)).toBe(true);
+      expect(await systemExists(s.a)).toBe(true);
+      expect(await systemExists(s.home)).toBe(true);
+    });
+
+    it("'break' and 'disconnect' delete the link only", async () => {
+      for (const action of ['break', 'disconnect'] as const) {
+        const s = await seedUntypedDead(await seedMap(ownerId, action), 60);
+        await removeStaleBrokenConnections();
+        expect(await connRow(s.dead)).toBeNull();
+        expect(await systemExists(s.b)).toBe(true);
+      }
+    });
+
+    it('leaves an untyped link alone until the 48h ceiling', async () => {
+      const s = await seedUntypedDead(await seedMap(ownerId, 'prune'), 30);
+      await removeStaleBrokenConnections();
+      expect((await connRow(s.dead))?.broken).toBe(true);
+      expect(await systemExists(s.b)).toBe(true);
     });
   });
 });

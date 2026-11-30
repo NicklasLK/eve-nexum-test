@@ -215,47 +215,66 @@ export async function removeStaleBrokenConnections(): Promise<void> {
   const hours = config.brokenConnRemoveHours;
   if (hours <= 0) return;
 
-  let rows: Array<{ id: string; mapId: string }>;
+  let due: Array<{
+    id: string; mapId: string; whType: string | null; eolAt: Date | null;
+    lifetimeExpiresAt: Date | null; createdAt: Date; graceHours: number; collapseAction: string;
+  }>;
   try {
-    const { rows: due } = await db.query<{
-      id: string; mapId: string; whType: string | null; eolAt: Date | null;
-      lifetimeExpiresAt: Date | null; createdAt: Date; graceHours: number;
-    }>(
+    ({ rows: due } = await db.query(
       `SELECT c.id, c.map_id AS "mapId", c.wh_type AS "whType", c.eol_at AS "eolAt",
               c.lifetime_expires_at AS "lifetimeExpiresAt", c.created_at AS "createdAt",
-              m.collapse_grace_hours AS "graceHours"
+              m.collapse_grace_hours AS "graceHours", m.collapse_action AS "collapseAction"
          FROM map_connections c JOIN maps m ON m.id = c.map_id
         WHERE m.lazy_remove_wormholes = TRUE
           AND c.broken = TRUE
           AND c.broken_at IS NOT NULL
           AND c.broken_at < NOW() - ($1 || ' hours')::interval`,
       [String(hours)],
-    );
-    // One with no lifetime of its own may be a 48h hole that's still open, so
-    // it waits for the ceiling (it stays greyed out meanwhile).
-    const now = Date.now();
-    const ids = due.filter((c) => effectiveExpiryMs(c) !== null
-      || now - new Date(c.createdAt).getTime() > (MAX_WH_LIFETIME_HOURS + c.graceHours) * 3_600_000).map((c) => c.id);
-    if (ids.length === 0) return;
-    const res = await db.query<{ id: string; mapId: string }>(
-      `DELETE FROM map_connections WHERE id = ANY($1::uuid[]) AND broken = TRUE
-       RETURNING id, map_id AS "mapId"`, [ids]);
-    rows = res.rows;
+    ));
   } catch (err) {
     log.warn(`broken-connection cleanup failed: ${err instanceof Error ? err.message : String(err)}`);
     return;
   }
-  if (rows.length === 0) return;
-
-  const byMap = new Map<string, string[]>();
-  for (const r of rows) {
-    const list = byMap.get(r.mapId);
-    if (list) list.push(r.id); else byMap.set(r.mapId, [r.id]);
+  // One with no lifetime of its own may be a 48h hole that's still open, so
+  // it waits for the ceiling (it stays greyed out meanwhile).
+  const now = Date.now();
+  const byMap = new Map<string, { ids: string[]; action: string }>();
+  for (const c of due) {
+    if (effectiveExpiryMs(c) === null
+      && now - new Date(c.createdAt).getTime() <= (MAX_WH_LIFETIME_HOURS + c.graceHours) * 3_600_000) continue;
+    const entry = byMap.get(c.mapId);
+    if (entry) entry.ids.push(c.id); else byMap.set(c.mapId, { ids: [c.id], action: c.collapseAction });
   }
-  for (const [mapId, ids] of byMap) {
-    await db.query(`UPDATE maps SET updated_at = NOW() WHERE id = $1`, [mapId]).catch(() => {});
-    for (const id of ids) publishToMap(mapId, { type: 'connection.remove', actor: null, id });
-    log.info(`map ${mapId}: removed ${ids.length} connection(s) broken for over ${hours}h`);
+
+  for (const [mapId, { ids, action }] of byMap) {
+    // Fork: this pass always deleted the link; on a map whose collapse action
+    // is 'prune' it now also removes the systems that leaves cut off from home
+    // (home, locked, kept and occupied systems stay), the same as a typed hole
+    // that outlived its life. Without it a link with no wormhole code went, but
+    // the chain behind it stayed on the map as an island.
+    const client = await db.connect();
+    let result: CollapseResult;
+    try {
+      await client.query('BEGIN');
+      // Restored since the read above: leave it.
+      const still = await client.query<{ id: string }>(
+        `SELECT id FROM map_connections WHERE map_id = $1 AND id = ANY($2::uuid[]) AND broken = TRUE FOR UPDATE`,
+        [mapId, ids]);
+      result = await applyCollapseAction(client, mapId, still.rows.map((r) => r.id),
+        parseCollapseAction(action) === 'prune' ? 'prune' : 'disconnect');
+      if (result.removedConnIds.length) await client.query(`UPDATE maps SET updated_at = NOW() WHERE id = $1`, [mapId]);
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      log.warn(`broken-connection cleanup failed for map ${mapId}: ${err instanceof Error ? err.message : String(err)}`);
+      continue;
+    } finally {
+      client.release();
+    }
+    if (!result.removedConnIds.length) continue;
+    publishCollapse(mapId, result);
+    log.info(`map ${mapId}: removed ${result.removedConnIds.length} connection(s) broken for over ${hours}h`
+      + (result.removedSystemIds.length ? ` and ${result.removedSystemIds.length} system(s) cut off from home` : ''));
   }
 }
 
